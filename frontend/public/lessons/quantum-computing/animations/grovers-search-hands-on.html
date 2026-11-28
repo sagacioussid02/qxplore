@@ -1,0 +1,611 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>Grover's Search, Hands-On: Oracle + Diffusion — Animation</title>
+    <style>
+      :root {
+        --bg: #f6f4ef;
+        --surface: #ffffff;
+        --ink: #1d2430;
+        --ink-soft: #5a6472;
+        --line: #e3ded2;
+        --accent: #2e6f8e;
+        --good: #3e7d4e;
+        --plain: #8a7a5f;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #14161a;
+          --surface: #1e2126;
+          --ink: #ece9e2;
+          --ink-soft: #a7aeb9;
+          --line: #33373f;
+          --accent: #6db3d8;
+          --good: #6fbf82;
+          --plain: #a89a7d;
+        }
+      }
+
+      * { box-sizing: border-box; }
+      html, body { margin: 0; padding: 0; }
+
+      body {
+        background: var(--bg);
+        color: var(--ink);
+        font-family: "Avenir Next", "Segoe UI", system-ui, -apple-system, sans-serif;
+        min-height: 100svh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 24px 16px;
+      }
+
+      .stage {
+        width: 100%;
+        max-width: 640px;
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        padding: 28px 26px 24px;
+        text-align: center;
+      }
+
+      .caption {
+        font-size: 15px;
+        font-weight: 600;
+        letter-spacing: 0.02em;
+        color: var(--ink-soft);
+        margin: 0 0 6px;
+      }
+      .caption .step { color: var(--accent); font-variant-numeric: tabular-nums; }
+      .sub {
+        font-size: 13.5px;
+        color: var(--ink-soft);
+        margin: 0 0 14px;
+        line-height: 1.55;
+      }
+      .sub b { color: var(--ink); }
+
+      .controls {
+        display: flex;
+        gap: 8px;
+        justify-content: center;
+        flex-wrap: wrap;
+        margin: 4px 0 16px;
+      }
+      .chip {
+        border: 1px solid var(--accent);
+        background: transparent;
+        color: var(--accent);
+        font: inherit;
+        font-size: 14px;
+        font-weight: 600;
+        border-radius: 999px;
+        padding: 7px 13px;
+        cursor: pointer;
+      }
+      .chip:hover { background: var(--accent); color: #fff; }
+      .chip.active { background: var(--accent); color: #fff; }
+      .chip.ghost {
+        border-color: var(--line);
+        color: var(--ink-soft);
+      }
+      .chip.ghost:hover { background: var(--line); color: var(--ink); }
+      .chip.go {
+        background: var(--accent);
+        color: #fff;
+      }
+      .chip.go:hover { opacity: 0.85; }
+      .chip:disabled {
+        opacity: 0.45;
+        cursor: default;
+      }
+      .chip:disabled:hover { background: transparent; color: var(--accent); }
+      .chip.go:disabled:hover { background: var(--accent); color: #fff; }
+
+      .circuit-wrap {
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        padding: 10px 6px 4px;
+        margin: 0 0 6px;
+        overflow-x: auto;
+      }
+      .circuit-note {
+        font-size: 12.5px;
+        color: var(--ink-soft);
+        margin: 0 0 12px;
+        line-height: 1.5;
+      }
+      .circuit-note b { color: var(--ink); }
+
+      .state {
+        font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+        font-size: clamp(12px, 3.4vw, 16px);
+        font-weight: 700;
+        line-height: 1.5;
+        margin: 12px 0 2px;
+        word-break: break-word;
+      }
+      .state-sub {
+        font-size: 13.5px;
+        color: var(--ink-soft);
+        margin: 0 0 16px;
+        line-height: 1.5;
+      }
+
+      .bars { text-align: left; }
+      .bar-row { margin-bottom: 10px; }
+      .bar-label {
+        display: flex;
+        justify-content: space-between;
+        font-size: 13px;
+        color: var(--ink-soft);
+        margin-bottom: 4px;
+        font-variant-numeric: tabular-nums;
+      }
+      .bar-label b { color: var(--ink); }
+      .bar-label .marked-tag { color: var(--accent); font-weight: 700; }
+      .bar-track {
+        height: 12px;
+        background: var(--line);
+        border-radius: 999px;
+        overflow: hidden;
+      }
+      .bar-fill {
+        height: 100%;
+        border-radius: 999px;
+        background: var(--plain);
+        transition: width 0.35s ease;
+      }
+      .bar-fill.marked { background: var(--accent); }
+      .bar-fill.good { background: var(--good); }
+
+      .stats {
+        display: flex;
+        gap: 10px;
+        justify-content: center;
+        flex-wrap: wrap;
+        margin: 14px 0 4px;
+      }
+      .stat {
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        padding: 8px 12px;
+        min-width: 110px;
+      }
+      .stat .num {
+        font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+        font-size: 18px;
+        font-weight: 700;
+        font-variant-numeric: tabular-nums;
+      }
+      .stat .lbl { font-size: 12px; color: var(--ink-soft); margin-top: 2px; }
+
+      .log {
+        font-size: 13.5px;
+        color: var(--ink-soft);
+        line-height: 1.55;
+        margin: 12px 0 0;
+        min-height: 40px;
+      }
+      .log b { color: var(--ink); }
+
+      .measure-out {
+        font-size: 13.5px;
+        color: var(--ink-soft);
+        line-height: 1.55;
+        margin: 10px 0 0;
+        min-height: 20px;
+      }
+      .measure-out b { color: var(--ink); }
+
+      .divider {
+        border: none;
+        border-top: 1px solid var(--line);
+        margin: 20px 0 16px;
+      }
+      .code-title {
+        font-size: 15px;
+        font-weight: 600;
+        color: var(--ink-soft);
+        margin: 0 0 4px;
+      }
+      .code-sub {
+        font-size: 13.5px;
+        color: var(--ink-soft);
+        margin: 0 0 12px;
+        line-height: 1.55;
+      }
+      .code-sub b { color: var(--ink); }
+      pre {
+        text-align: left;
+        font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+        font-size: 12.5px;
+        line-height: 1.55;
+        background: var(--bg);
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        padding: 12px 14px;
+        margin: 0 0 10px;
+        overflow-x: auto;
+        white-space: pre;
+      }
+      pre.active { border-color: var(--accent); }
+      pre .hl { color: var(--accent); font-weight: 700; }
+      .scale-note {
+        font-size: 13.5px;
+        color: var(--ink-soft);
+        line-height: 1.55;
+        margin: 12px 0 0;
+      }
+      .scale-note b { color: var(--ink); }
+    </style>
+  </head>
+  <body>
+    <div class="stage">
+      <p class="caption">Grover's search, hands-on — <span class="step">build the oracle and the diffusion</span></p>
+      <p class="sub">
+        Four items, one marked. Pick the marked item, then step through the real circuit:
+        spread out with Hadamards, mark it with the oracle, amplify with diffusion.
+      </p>
+
+      <div class="controls" id="markedChips">
+        <button class="chip" data-marked="0">marked 00</button>
+        <button class="chip" data-marked="1">marked 01</button>
+        <button class="chip active" data-marked="2">marked 10</button>
+        <button class="chip" data-marked="3">marked 11</button>
+      </div>
+
+      <div class="circuit-wrap">
+        <svg id="circuit" width="640" height="132" viewBox="0 0 640 132" role="img"
+             aria-label="Grover circuit for two qubits: Hadamards, oracle sandwich, diffusion, measurement"></svg>
+      </div>
+      <p class="circuit-note" id="circuitNote"></p>
+
+      <p class="state" id="stateLine">|ψ⟩ = 1.0000 |00⟩</p>
+      <p class="state-sub" id="stateSub">Start in |00⟩. The four amplitudes always square to probabilities that add to 1.</p>
+
+      <div class="bars" id="bars"></div>
+
+      <div class="stats">
+        <div class="stat"><div class="num" id="statStep">0 / 3</div><div class="lbl">circuit steps done</div></div>
+        <div class="stat"><div class="num" id="statAvg">—</div><div class="lbl">average amplitude</div></div>
+        <div class="stat"><div class="num" id="statProb">0.00%</div><div class="lbl">chance of the marked item</div></div>
+      </div>
+
+      <div class="controls">
+        <button class="chip" id="btnH">1 · Hadamards — spread out</button>
+        <button class="chip" id="btnOracle" disabled>2 · Oracle — mark it</button>
+        <button class="chip" id="btnDiff" disabled>3 · Diffusion — amplify</button>
+      </div>
+      <div class="controls">
+        <button class="chip go" id="btnRun">Run the whole iteration</button>
+        <button class="chip ghost" id="btnReset">Reset</button>
+      </div>
+      <p class="log" id="stepLog">Start in |00⟩. Step 1 spreads the state over all four items with a Hadamard on each qubit.</p>
+
+      <div class="controls">
+        <button class="chip" id="btnMeasure1" disabled>Measure once</button>
+        <button class="chip" id="btnMeasure100" disabled>Measure 100 fresh copies</button>
+      </div>
+      <p class="measure-out" id="measureOut"></p>
+
+      <hr class="divider" />
+      <p class="code-title">The same circuit as a program</p>
+      <p class="code-sub">
+        Both blocks are their own inverse — X, Z and H each undo themselves — so in Q#
+        they are <b>is Adj</b> for free, and controlled versions come free too. That is
+        what makes them reusable building blocks instead of one-off tricks.
+      </p>
+      <pre id="codeOracle"></pre>
+      <pre id="codeDiffuse"></pre>
+      <pre id="codeSearch"></pre>
+      <p class="scale-note">
+        Same two blocks, repeated: <b>N = 16 needs 3 rounds</b> and <b>N = 1,000,000 needs
+        about 785</b> to reach the sweet spot. The oracle for a longer item uses the same
+        sandwich with more qubits, and the controlled-Z gains more controls.
+      </p>
+    </div>
+
+    <script>
+      "use strict";
+      var $ = function (id) { return document.getElementById(id); };
+      var NAMES = ["00", "01", "10", "11"];
+
+      var marked = 2;        // index into NAMES; default 10 = the worked example
+      var amps = [1, 0, 0, 0];
+      var step = 0;          // 0 = start, 1 = after Hadamards, 2 = after oracle, 3 = after diffusion
+
+      function fmt(x) {
+        return (x < 0 ? "−" : "") + Math.abs(x).toFixed(4);
+      }
+      function fmtSigned(x) {
+        return (x < 0 ? "− " : "+ ") + Math.abs(x).toFixed(4);
+      }
+      function pct(x) { return (x * 100).toFixed(x < 0.1 && x > 0 ? 2 : 1) + "%"; }
+
+      // ---- circuit diagram ----
+      // Columns: H | X (sandwich) CZ X | H X CZ X H | M. The oracle's X gates sit on
+      // the wires where the marked item has a 0, so the marked item becomes 11.
+      var COLS = [
+        { x: 52,  group: "spread", gates: [{ w: 0, k: "H" }, { w: 1, k: "H" }] },
+        { x: 112, group: "oracle", gates: "sandwichX" },
+        { x: 172, group: "oracle", gates: [{ w: 0, k: "dot" }, { w: 1, k: "Z" }] },
+        { x: 232, group: "oracle", gates: "sandwichX" },
+        { x: 292, group: "diff",   gates: [{ w: 0, k: "H" }, { w: 1, k: "H" }] },
+        { x: 352, group: "diff",   gates: [{ w: 0, k: "X" }, { w: 1, k: "X" }] },
+        { x: 412, group: "diff",   gates: [{ w: 0, k: "dot" }, { w: 1, k: "Z" }] },
+        { x: 472, group: "diff",   gates: [{ w: 0, k: "X" }, { w: 1, k: "X" }] },
+        { x: 532, group: "diff",   gates: [{ w: 0, k: "H" }, { w: 1, k: "H" }] },
+        { x: 596, group: "meas",   gates: [{ w: 0, k: "M" }, { w: 1, k: "M" }] }
+      ];
+      var GROUP_OF_STEP = { 1: "spread", 2: "oracle", 3: "diff" };
+      var WIRE_Y = [38, 78];
+
+      function gateSvg(x, wire, kind, hot) {
+        var y = WIRE_Y[wire];
+        var fill = hot ? "var(--accent)" : "var(--surface)";
+        var stroke = hot ? "var(--accent)" : "var(--ink-soft)";
+        var textFill = hot ? "#fff" : "var(--ink)";
+        if (kind === "dot") {
+          return "<circle cx=\"" + x + "\" cy=\"" + y + "\" r=\"5\" fill=\"" +
+            (hot ? "var(--accent)" : "var(--ink)") + "\" />";
+        }
+        return "<rect x=\"" + (x - 15) + "\" y=\"" + (y - 15) + "\" width=\"30\" height=\"30\" rx=\"4\" " +
+          "fill=\"" + fill + "\" stroke=\"" + stroke + "\" stroke-width=\"1.5\" />" +
+          "<text x=\"" + x + "\" y=\"" + (y + 5) + "\" font-size=\"15\" font-weight=\"700\" " +
+          "fill=\"" + textFill + "\" text-anchor=\"middle\" font-family=\"ui-monospace, Menlo, Consolas, monospace\">" +
+          kind + "</text>";
+      }
+
+      function renderCircuit() {
+        var active = GROUP_OF_STEP[step] || null;
+        var doneGroups = [];
+        if (step >= 1) doneGroups.push("spread");
+        if (step >= 2) doneGroups.push("oracle");
+        if (step >= 3) doneGroups.push("diff");
+        var s = "";
+        // wires
+        s += "<line x1=\"8\" y1=\"38\" x2=\"632\" y2=\"38\" stroke=\"var(--ink-soft)\" stroke-width=\"1.5\" />";
+        s += "<line x1=\"8\" y1=\"78\" x2=\"632\" y2=\"78\" stroke=\"var(--ink-soft)\" stroke-width=\"1.5\" />";
+        s += "<text x=\"4\" y=\"43\" font-size=\"12\" fill=\"var(--ink-soft)\" font-family=\"ui-monospace, Menlo, Consolas, monospace\">q0</text>";
+        s += "<text x=\"4\" y=\"83\" font-size=\"12\" fill=\"var(--ink-soft)\" font-family=\"ui-monospace, Menlo, Consolas, monospace\">q1</text>";
+        // vertical connectors for the CZ columns
+        [172, 412].forEach(function (x) {
+          s += "<line x1=\"" + x + "\" y1=\"38\" x2=\"" + x + "\" y2=\"78\" stroke=\"var(--ink-soft)\" stroke-width=\"1.5\" />";
+        });
+        COLS.forEach(function (col) {
+          var gates = col.gates;
+          if (gates === "sandwichX") {
+            gates = [];
+            var bits = NAMES[marked];
+            if (bits[0] === "0") gates.push({ w: 0, k: "X" });
+            if (bits[1] === "0") gates.push({ w: 1, k: "X" });
+            if (gates.length === 0) {
+              // marked 11: already all ones, the sandwich is empty — show a dash
+              s += "<text x=\"" + col.x + "\" y=\"62\" font-size=\"16\" fill=\"var(--ink-soft)\" text-anchor=\"middle\">–</text>";
+            }
+          }
+          var hot = col.group === active;
+          gates.forEach(function (g) { s += gateSvg(col.x, g.w, g.k, hot); });
+          if (doneGroups.indexOf(col.group) !== -1 && col.group !== active) {
+            s += "<circle cx=\"" + col.x + "\" cy=\"108\" r=\"6\" fill=\"var(--good)\" />" +
+              "<text x=\"" + col.x + "\" y=\"111\" font-size=\"8\" font-weight=\"700\" fill=\"#fff\" text-anchor=\"middle\">✓</text>";
+          }
+        });
+        // group labels
+        s += "<text x=\"52\" y=\"128\" font-size=\"11\" fill=\"var(--ink-soft)\" text-anchor=\"middle\">spread</text>";
+        s += "<text x=\"172\" y=\"128\" font-size=\"11\" fill=\"var(--ink-soft)\" text-anchor=\"middle\">oracle</text>";
+        s += "<text x=\"412\" y=\"128\" font-size=\"11\" fill=\"var(--ink-soft)\" text-anchor=\"middle\">diffusion</text>";
+        s += "<text x=\"596\" y=\"128\" font-size=\"11\" fill=\"var(--ink-soft)\" text-anchor=\"middle\">measure</text>";
+        $("circuit").innerHTML = s;
+
+        var bits = NAMES[marked];
+        var flipDesc;
+        var zeroWires = [];
+        if (bits[0] === "0") zeroWires.push("q0");
+        if (bits[1] === "0") zeroWires.push("q1");
+        if (zeroWires.length === 0) {
+          flipDesc = "the marked item is already 11, so the oracle needs no X gates — the controlled-Z acts on it directly";
+        } else {
+          flipDesc = "the oracle flips " + zeroWires.join(" and ") + " with X, so " + bits +
+            " becomes 11 for the controlled-Z, then flips back";
+        }
+        $("circuitNote").innerHTML =
+          "Marked item <b>" + bits + "</b>: " + flipDesc +
+          ". The controlled-Z flips the sign of <b>11</b> only, so exactly the marked item changes sign.";
+      }
+
+      // ---- state rendering ----
+      function renderState() {
+        var terms = [];
+        for (var i = 0; i < 4; i++) {
+          if (amps[i] === 0) continue;
+          terms.push((terms.length === 0 ? fmt(amps[i]) : fmtSigned(amps[i])) + " |" + NAMES[i] + "⟩");
+        }
+        $("stateLine").textContent = "|ψ⟩ = " + (terms.length ? terms.join(" ") : "0");
+        var p = amps[marked] * amps[marked];
+        $("stateSub").textContent =
+          "Marked amplitude " + fmt(amps[marked]) + "; each other item " +
+          fmt(amps[(marked + 1) % 4]) + ". Probabilities are the squares of the amplitudes.";
+        var barsHtml = "";
+        for (var i = 0; i < 4; i++) {
+          var isM = i === marked;
+          barsHtml += "<div class=\"bar-row\"><div class=\"bar-label\"><span>|" + NAMES[i] + "⟩ amplitude" +
+            (isM ? " <span class=\"marked-tag\">· marked</span>" : "") + "</span><b>" + fmt(amps[i]) +
+            " &nbsp;·&nbsp; P = " + pct(amps[i] * amps[i]) + "</b></div>" +
+            "<div class=\"bar-track\"><div class=\"bar-fill" + (isM ? " marked" : "") +
+            "\" style=\"width: " + (Math.abs(amps[i]) * 100).toFixed(1) + "%\"></div></div></div>";
+        }
+        barsHtml += "<div class=\"bar-row\"><div class=\"bar-label\"><span>Chance of measuring the marked item</span><b>" +
+          pct(p) + "</b></div><div class=\"bar-track\"><div class=\"bar-fill good\" style=\"width: " +
+          (p * 100).toFixed(2) + "%\"></div></div></div>";
+        $("bars").innerHTML = barsHtml;
+        $("statStep").textContent = step + " / 3";
+        var mu = amps.reduce(function (s, x) { return s + x; }, 0) / 4;
+        $("statAvg").textContent = step >= 2 ? fmt(mu) : "—";
+        $("statProb").textContent = pct(p);
+        $("btnH").disabled = step !== 0;
+        $("btnOracle").disabled = step !== 1;
+        $("btnDiff").disabled = step !== 2;
+        $("btnRun").disabled = step === 3;
+        $("btnMeasure1").disabled = step === 0;
+        $("btnMeasure100").disabled = step === 0;
+        renderCircuit();
+        renderCode();
+      }
+
+      // ---- Q# code panel ----
+      function oracleCodeLines() {
+        var bits = NAMES[marked];
+        var name = "Mark" + bits;
+        var lines = [];
+        lines.push("operation " + name + " (qs : Qubit[]) : Unit is Adj + Ctl {");
+        lines.push("    // Flip the sign of |" + bits + "⟩ only.");
+        if (bits[0] === "0") lines.push("    X(qs[0]);  // " + bits + " -> " + "1" + bits[1]);
+        if (bits[1] === "0") lines.push("    X(qs[1]);  // " + bits + " -> " + bits[0] + "1");
+        lines.push("    Controlled Z([qs[0]], qs[1]);  // flips the sign of |11⟩");
+        if (bits[0] === "0") lines.push("    X(qs[0]);  // undo");
+        if (bits[1] === "0") lines.push("    X(qs[1]);  // undo");
+        lines.push("}");
+        return { name: name, text: lines.join("\n") };
+      }
+
+      function renderCode() {
+        var oc = oracleCodeLines();
+        $("codeOracle").textContent = oc.text;
+        $("codeDiffuse").textContent =
+          "operation Diffuse (qs : Qubit[]) : Unit is Adj + Ctl {\n" +
+          "    // Inversion about the average: H, X, CZ, X, H.\n" +
+          "    ApplyToEachA(H, qs);\n" +
+          "    ApplyToEachA(X, qs);\n" +
+          "    Controlled Z([qs[0]], qs[1]);  // flips the sign of |11⟩\n" +
+          "    ApplyToEachA(X, qs);\n" +
+          "    ApplyToEachA(H, qs);\n" +
+          "}";
+        $("codeSearch").textContent =
+          "operation GroverSearch () : Result[] {\n" +
+          "    use qs = Qubit[2];\n" +
+          "    ApplyToEachA(H, qs);   // equal mix of 00, 01, 10, 11\n" +
+          "    " + oc.name + "(qs);           // the oracle\n" +
+          "    Diffuse(qs);           // inversion about the average\n" +
+          "    return [M(qs[0]), M(qs[1])];\n" +
+          "}";
+        $("codeOracle").className = step === 2 ? "active" : "";
+        $("codeDiffuse").className = step === 3 ? "active" : "";
+        $("codeSearch").className = (step === 1) ? "active" : "";
+      }
+
+      // ---- steps ----
+      function reset() {
+        amps = [1, 0, 0, 0];
+        step = 0;
+        $("measureOut").textContent = "";
+        $("stepLog").innerHTML =
+          "Start in |00⟩. Step 1 spreads the state over all four items with a Hadamard on each qubit.";
+        renderState();
+      }
+
+      function doHadamards() {
+        if (step !== 0) return;
+        amps = [0.5, 0.5, 0.5, 0.5];
+        step = 1;
+        $("stepLog").innerHTML =
+          "<b>Spread out.</b> A Hadamard on each qubit turns |00⟩ into an equal mix — every item " +
+          "holds amplitude 1/2, so each would measure with probability 25%. Nothing is marked yet.";
+        renderState();
+      }
+
+      function doOracle() {
+        if (step !== 1) return;
+        amps[marked] = -amps[marked];
+        step = 2;
+        var mu = amps.reduce(function (s, x) { return s + x; }, 0) / 4;
+        $("stepLog").innerHTML =
+          "<b>Oracle.</b> Only |" + NAMES[marked] + "⟩ flipped sign: " + fmt(-amps[marked]) + " → " +
+          fmt(amps[marked]) + ". The probabilities did not change at all — the marked item still " +
+          "measures 25%. The average amplitude is now " + fmt(mu) +
+          ", and the marked item sits below it, so diffusion will push it up.";
+        renderState();
+      }
+
+      function doDiffusion() {
+        if (step !== 2) return;
+        var mu = amps.reduce(function (s, x) { return s + x; }, 0) / 4;
+        amps = amps.map(function (a) { return 2 * mu - a; });
+        step = 3;
+        var p = amps[marked] * amps[marked];
+        $("stepLog").innerHTML =
+          "<b>Diffusion.</b> Every amplitude reflected about the average " + fmt(mu) +
+          ": the three untouched items went from 1/2 to 0, and the marked item went from −1/2 to 1. " +
+          "The state is exactly |" + NAMES[marked] + "⟩ — measure it and you get " + NAMES[marked] +
+          " every single time (" + pct(p) + "). One oracle call, where the classical average is two checks.";
+        renderState();
+      }
+
+      function runAll() {
+        doHadamards(); doOracle(); doDiffusion();
+      }
+
+      function measure(times) {
+        var probs = amps.map(function (a) { return a * a; });
+        var hits = 0;
+        for (var i = 0; i < times; i++) {
+          var r = Math.random(), acc = 0, outcome = 3;
+          for (var j = 0; j < 4; j++) {
+            acc += probs[j];
+            if (r < acc) { outcome = j; break; }
+          }
+          if (outcome === marked) hits += 1;
+        }
+        var p = probs[marked];
+        if (times === 1) {
+          $("measureOut").innerHTML = hits === 1
+            ? "<b>Found it.</b> The measurement returned " + NAMES[marked] +
+              " (chance was " + pct(p) + ")."
+            : "<b>Missed.</b> The measurement returned one of the other items (chance of " +
+              NAMES[marked] + " was " + pct(p) + "). Prepare the state again and retry.";
+        } else {
+          var expected = step === 3 ? "all 100 — the state is exactly |" + NAMES[marked] + "⟩"
+            : "about " + (100 * p).toFixed(0) + " of 100";
+          $("measureOut").innerHTML =
+            "<b>" + hits + " of 100</b> fresh copies measured " + NAMES[marked] +
+            " — " + expected + ". " +
+            (step === 2
+              ? "Notice: right after the oracle the tally is still 25/75 — the sign flip is invisible to a measurement. Only diffusion turns it into an answer."
+              : step === 1
+              ? "Nothing is marked yet, so every item is equally likely."
+              : "One Grover iteration, one oracle call, a certain answer.");
+        }
+      }
+
+      // Marked-item picker
+      var chips = document.querySelectorAll("#markedChips .chip");
+      chips.forEach(function (chip) {
+        chip.addEventListener("click", function () {
+          chips.forEach(function (c) { c.classList.remove("active"); });
+          chip.classList.add("active");
+          marked = parseInt(chip.getAttribute("data-marked"), 10);
+          reset();
+          $("stepLog").innerHTML =
+            "Marked item is now <b>" + NAMES[marked] + "</b>. Start in |00⟩ — step 1 spreads the " +
+            "state over all four items with a Hadamard on each qubit.";
+        });
+      });
+
+      $("btnH").addEventListener("click", doHadamards);
+      $("btnOracle").addEventListener("click", doOracle);
+      $("btnDiff").addEventListener("click", doDiffusion);
+      $("btnRun").addEventListener("click", runAll);
+      $("btnReset").addEventListener("click", reset);
+      $("btnMeasure1").addEventListener("click", function () { measure(1); });
+      $("btnMeasure100").addEventListener("click", function () { measure(100); });
+
+      reset();
+    </script>
+  </body>
+</html>
