@@ -205,8 +205,20 @@ const LESSONS = [
         'The oracle flips the first qubit, qs[0]: 01 has a 0 there, so X turns 01 into 11, the controlled-Z flips the sign of 11 only, and a second X turns it back — only |01⟩ changes sign, giving (1/2)(|00⟩ − |01⟩ + |10⟩ + |11⟩). Diffusion reflects about the average, 1/4: the untouched amplitudes go to 0 and the marked one goes to 1, so the state is exactly |01⟩ and you measure 01 every time. One oracle call, where the classical average is two checks. It is the same shape as for 10 because the sandwich works for any marked item: flip the qubits where the item has a 0, so it becomes all ones, and the controlled-Z marks exactly that one.',
     },
   },
+  {
+    slug: 'solving-sat-with-grover',
+    title: 'Grover Applied: Solving SAT Problems',
+    intro:
+      'The last two lessons built Grover’s search for a marked item — but real problems don’t come with an item already marked. They come as constraints. SAT — short for satisfiability — is the classic example: you have a formula made of variables and clauses, and you need an assignment of true and false to the variables that makes the whole formula true. Each clause is an OR of a few variables or their negations — (x₀ ∨ x₁) means at least one of the two must be true — and the clauses are ANDed together, so every one of them has to hold. The catch is the size of the search: n variables mean 2ⁿ assignments to try, and classically you check them one at a time. Grover’s search changes the checking, not the problem: build an oracle that recognizes a satisfying assignment — it computes the formula into an extra qubit, and with that qubit in |−⟩ the answer comes back as a phase flip on exactly the solutions, by the kickback from lesson 12 — and then run the same spread–oracle–diffusion iteration from the last lesson. The oracle is the only new part; the amplification is unchanged. Worked example: f(x₀, x₁) = (x₀ ∨ x₁) ∧ (¬x₀ ∨ x₁) ∧ (x₀ ∨ ¬x₁). Each clause knocks out one assignment — the first fails only at 00, the second only at 10, the third only at 01 — so the only satisfying assignment is 11. One Grover iteration: spread to an equal mix (every assignment amplitude 1/2), the oracle flips |11⟩ to −1/2 (average now 1/4), diffusion reflects about the average — the other three go to 0 and |11⟩ goes to 1. Measure and you get 11 every time, after one oracle call; classically the same search averages two checks. With three variables and four clauses — (x₀ ∨ x₁) ∧ (¬x₀ ∨ x₁) ∧ (x₀ ∨ x₂) ∧ (¬x₀ ∨ ¬x₂) — the solutions are 011 and 110, and one iteration again gives a solution with certainty: each holds amplitude 1/√2 after diffusion. And the scaling is where it pays: 10 variables mean 1,024 assignments — about 512 classical checks on average, about 25 Grover calls; 20 variables mean about a million assignments — 524,288 classical checks against about 804. One honest catch: Grover needs to know how many solutions there are to pick the number of rounds — here the count came from the truth table. When you can’t count the solutions in advance, you need a different trick, and that is the next lesson.',
+    animation: '/lessons/quantum-computing/animations/solving-sat-with-grover.html',
+    check: {
+      question:
+        'Take f(x, y) = (x ∨ y) ∧ (¬x ∨ ¬y). Which assignments satisfy it, and how many are there? What does one Grover iteration give you — and why is that different from the worked example?',
+      answer:
+        'The solutions are 01 and 10 — the first clause rules out 00 (both false) and the second rules out 11 (both true). So M = 2 out of N = 4, and θ = arcsin(√(2/4)) = 45°. One iteration rotates by 2θ = 90°, taking the state to 3θ = 135° from the all-unmarked direction, so the chance of measuring a solution is sin²(135°) = 50% — exactly what the equal starting mix already gave. Grover adds nothing here: with half the items marked, the rotation overshoots. Grover’s win comes when solutions are rare — one in four, one in a million — not when half the list already qualifies.',
+    },
+  },
 ];
-
 export default function QuantumComputingPage() {
   const { slug } = useParams();
   const index = LESSONS.findIndex((lesson) => lesson.slug === slug);
