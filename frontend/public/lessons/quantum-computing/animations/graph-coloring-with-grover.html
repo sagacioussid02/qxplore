@@ -1,0 +1,827 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>Grover Applied: Graph Coloring — Animation</title>
+    <style>
+      :root {
+        --bg: #f6f4ef;
+        --surface: #ffffff;
+        --ink: #1d2430;
+        --ink-soft: #5a6472;
+        --line: #e3ded2;
+        --accent: #2e6f8e;
+        --good: #3e7d4e;
+        --bad: #b3402e;
+        --plain: #8a7a5f;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #14161a;
+          --surface: #1e2126;
+          --ink: #ece9e2;
+          --ink-soft: #a7aeb9;
+          --line: #33373f;
+          --accent: #6db3d8;
+          --good: #6fbf82;
+          --bad: #e07a63;
+          --plain: #a89a7d;
+        }
+      }
+
+      * { box-sizing: border-box; }
+      html, body { margin: 0; padding: 0; }
+
+      body {
+        background: var(--bg);
+        color: var(--ink);
+        font-family: "Avenir Next", "Segoe UI", system-ui, -apple-system, sans-serif;
+        min-height: 100svh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 24px 16px;
+      }
+
+      .stage {
+        width: 100%;
+        max-width: 640px;
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        padding: 28px 26px 24px;
+        text-align: center;
+      }
+
+      .caption {
+        font-size: 15px;
+        font-weight: 600;
+        letter-spacing: 0.02em;
+        color: var(--ink-soft);
+        margin: 0 0 6px;
+      }
+      .caption .step { color: var(--accent); font-variant-numeric: tabular-nums; }
+      .sub {
+        font-size: 13.5px;
+        color: var(--ink-soft);
+        margin: 0 0 14px;
+        line-height: 1.55;
+      }
+      .sub b { color: var(--ink); }
+
+      .controls {
+        display: flex;
+        gap: 8px;
+        justify-content: center;
+        flex-wrap: wrap;
+        margin: 4px 0 16px;
+      }
+      .chip {
+        border: 1px solid var(--accent);
+        background: transparent;
+        color: var(--accent);
+        font: inherit;
+        font-size: 14px;
+        font-weight: 600;
+        border-radius: 999px;
+        padding: 7px 13px;
+        cursor: pointer;
+      }
+      .chip:hover { background: var(--accent); color: #fff; }
+      .chip.active { background: var(--accent); color: #fff; }
+      .chip.ghost {
+        border-color: var(--line);
+        color: var(--ink-soft);
+      }
+      .chip.ghost:hover { background: var(--line); color: var(--ink); }
+      .chip.go {
+        background: var(--accent);
+        color: #fff;
+      }
+      .chip.go:hover { opacity: 0.85; }
+      .chip:disabled {
+        opacity: 0.45;
+        cursor: default;
+      }
+      .chip:disabled:hover { background: transparent; color: var(--accent); }
+      .chip.go:disabled:hover { background: var(--accent); color: #fff; }
+
+      .graph-wrap {
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        background: var(--bg);
+        padding: 8px 4px 2px;
+        margin: 0 0 6px;
+      }
+      .graph-wrap svg { width: 100%; height: auto; display: block; }
+      .graph-wrap svg .edge { stroke: var(--ink-soft); stroke-width: 3; stroke-linecap: round; }
+      .graph-wrap svg .edge.conflict { stroke: var(--bad); stroke-width: 5; }
+      .graph-wrap svg .vertex { cursor: pointer; }
+      .graph-wrap svg .vertex circle {
+        stroke: var(--surface);
+        stroke-width: 3;
+      }
+      .graph-wrap svg .vertex text {
+        fill: #fff;
+        font-size: 16px;
+        font-weight: 700;
+        text-anchor: middle;
+        dominant-baseline: central;
+        pointer-events: none;
+      }
+      .graph-wrap svg .vertex.nocolor text { fill: var(--ink-soft); }
+      .legend {
+        font-size: 12.5px;
+        color: var(--ink-soft);
+        margin: 0 0 12px;
+        line-height: 1.5;
+      }
+      .legend .sw {
+        display: inline-block;
+        width: 11px;
+        height: 11px;
+        border-radius: 50%;
+        vertical-align: -1px;
+        margin: 0 2px 0 8px;
+      }
+      .graph-note {
+        font-size: 13.5px;
+        color: var(--ink-soft);
+        margin: 0 0 16px;
+        line-height: 1.55;
+        min-height: 40px;
+      }
+      .graph-note b { color: var(--ink); }
+      .graph-note .ok { color: var(--good); font-weight: 700; }
+      .graph-note .bad { color: var(--bad); font-weight: 700; }
+
+      .dial-row {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 18px;
+        flex-wrap: wrap;
+        margin: 0 0 6px;
+      }
+      .dial-read {
+        text-align: left;
+        font-size: 13.5px;
+        color: var(--ink-soft);
+        line-height: 1.6;
+        font-variant-numeric: tabular-nums;
+      }
+      .dial-read b { color: var(--ink); }
+
+      .state {
+        font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+        font-size: clamp(12px, 3.4vw, 16px);
+        font-weight: 700;
+        line-height: 1.5;
+        margin: 12px 0 2px;
+        word-break: break-word;
+      }
+      .state-sub {
+        font-size: 13.5px;
+        color: var(--ink-soft);
+        margin: 0 0 16px;
+        line-height: 1.5;
+      }
+
+      .bars { text-align: left; }
+      .bar-row { margin-bottom: 10px; }
+      .bar-label {
+        display: flex;
+        justify-content: space-between;
+        font-size: 13px;
+        color: var(--ink-soft);
+        margin-bottom: 4px;
+        font-variant-numeric: tabular-nums;
+      }
+      .bar-label b { color: var(--ink); }
+      .bar-label .marked-tag { color: var(--accent); font-weight: 700; }
+      .bar-track {
+        height: 12px;
+        background: var(--line);
+        border-radius: 999px;
+        overflow: hidden;
+      }
+      .bar-fill {
+        height: 100%;
+        border-radius: 999px;
+        background: var(--plain);
+        transition: width 0.35s ease;
+      }
+      .bar-fill.marked { background: var(--accent); }
+      .bar-fill.good { background: var(--good); }
+
+      .stats {
+        display: flex;
+        gap: 10px;
+        justify-content: center;
+        flex-wrap: wrap;
+        margin: 14px 0 4px;
+      }
+      .stat {
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        padding: 8px 12px;
+        min-width: 110px;
+      }
+      .stat .num {
+        font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+        font-size: 18px;
+        font-weight: 700;
+        font-variant-numeric: tabular-nums;
+      }
+      .stat .lbl { font-size: 12px; color: var(--ink-soft); margin-top: 2px; }
+
+      .log {
+        font-size: 13.5px;
+        color: var(--ink-soft);
+        line-height: 1.55;
+        margin: 12px 0 0;
+        min-height: 40px;
+      }
+      .log b { color: var(--ink); }
+      .log .ok { color: var(--good); font-weight: 700; }
+      .log .bad { color: var(--bad); font-weight: 700; }
+
+      .measure-out {
+        font-size: 13.5px;
+        color: var(--ink-soft);
+        line-height: 1.55;
+        margin: 10px 0 0;
+        min-height: 20px;
+      }
+      .measure-out b { color: var(--ink); }
+      .measure-out .ok { color: var(--good); font-weight: 700; }
+      .measure-out .bad { color: var(--bad); font-weight: 700; }
+
+      .compare {
+        font-size: 13.5px;
+        color: var(--ink-soft);
+        line-height: 1.55;
+        margin: 14px 0 0;
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        padding: 10px 12px;
+        text-align: left;
+      }
+      .compare b { color: var(--ink); }
+
+      .divider {
+        border: none;
+        border-top: 1px solid var(--line);
+        margin: 20px 0 16px;
+      }
+      .code-title {
+        font-size: 15px;
+        font-weight: 600;
+        color: var(--ink-soft);
+        margin: 0 0 4px;
+      }
+      .code-sub {
+        font-size: 13.5px;
+        color: var(--ink-soft);
+        margin: 0 0 12px;
+        line-height: 1.55;
+      }
+      .code-sub b { color: var(--ink); }
+      pre {
+        text-align: left;
+        font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+        font-size: 12.5px;
+        line-height: 1.55;
+        background: var(--bg);
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        padding: 12px 14px;
+        margin: 0 0 10px;
+        overflow-x: auto;
+        white-space: pre;
+      }
+      .scale-note {
+        font-size: 13.5px;
+        color: var(--ink-soft);
+        line-height: 1.55;
+        margin: 12px 0 0;
+      }
+      .scale-note b { color: var(--ink); }
+    </style>
+  </head>
+  <body>
+    <div class="stage">
+      <p class="caption">Grover applied — <span class="step">graph coloring</span></p>
+      <p class="sub">
+        A second real constraint problem for Grover’s search — and the question the SAT
+        lesson left open: what do you do when you <b>don’t know how many solutions</b>
+        there are? Pick a graph, try coloring it yourself, then let Grover search it.
+      </p>
+
+      <div class="controls" id="presetChips">
+        <button class="chip active" data-preset="0">Triangle · 3 colors (worked example)</button>
+        <button class="chip" data-preset="1">Square · 2 colors</button>
+        <button class="chip" data-preset="2">Triangle · 2 colors (no solution)</button>
+      </div>
+
+      <div class="graph-wrap">
+        <svg id="graphSvg" viewBox="0 0 640 320" role="img" aria-label="Graph to color"></svg>
+      </div>
+      <p class="legend" id="legendLine"></p>
+
+      <div class="controls">
+        <button class="chip" id="checkColorBtn">Check my coloring</button>
+        <button class="chip ghost" id="btnShuffle">Scramble the colors</button>
+      </div>
+      <p class="graph-note" id="graphNote"></p>
+
+      <hr class="divider" />
+
+      <div class="dial-row">
+        <svg id="dialSvg" width="150" height="82" viewBox="0 0 150 82" role="img" aria-label="Rotation dial">
+          <path d="M 12 74 A 62 62 0 0 1 138 74" fill="none" stroke="#e3ded2" stroke-width="5" stroke-linecap="round" />
+          <line id="dialNeedle" x1="75" y1="74" x2="75" y2="16" stroke="#2e6f8e" stroke-width="4" stroke-linecap="round" />
+          <circle cx="75" cy="74" r="6" fill="#2e6f8e" />
+          <text x="8" y="80" font-size="11" fill="#5a6472">0°</text>
+          <text x="70" y="12" font-size="11" fill="#5a6472">90°</text>
+          <text x="136" y="80" font-size="11" fill="#5a6472">180°</text>
+        </svg>
+        <div class="dial-read" id="dialRead"></div>
+      </div>
+
+      <p class="state" id="stateLine"></p>
+      <p class="state-sub" id="stateSub"></p>
+
+      <div class="bars" id="bars"></div>
+
+      <div class="stats">
+        <div class="stat"><div class="num" id="statK">0</div><div class="lbl">Grover iterations</div></div>
+        <div class="stat"><div class="num" id="statTheta">—</div><div class="lbl">θ = arcsin √(M/N)</div></div>
+        <div class="stat"><div class="num" id="statSweet">—</div><div class="lbl">sweet spot</div></div>
+        <div class="stat"><div class="num" id="statProb">0.00%</div><div class="lbl">chance of a solution</div></div>
+      </div>
+
+      <div class="controls">
+        <button class="chip" id="btnIter">Run one Grover iteration</button>
+        <button class="chip go" id="btnSweet">Run to the sweet spot</button>
+        <button class="chip ghost" id="btnReset">Reset</button>
+      </div>
+      <p class="log" id="stepLog"></p>
+
+      <div class="controls">
+        <button class="chip" id="btnMeasure1">Measure once</button>
+        <button class="chip" id="btnMeasure100">Measure 100 fresh copies</button>
+      </div>
+      <p class="measure-out" id="measureOut"></p>
+      <p class="measure-out" id="tallyLine"></p>
+
+      <hr class="divider" />
+      <p class="code-title">What if you don’t know how many solutions there are?</p>
+      <p class="code-sub">
+        Grover needs M to pick the round count — and counting the colorings is the hard
+        part you were trying to avoid. The practical fix is guess-and-check: try a few
+        rounds, measure, and check the coloring classically (cheap — just look at the
+        edges). If it fails, double the rounds and try again.
+      </p>
+      <div class="controls">
+        <button class="chip go" id="btnSchedule">Run the geometric schedule (1, 2, 4, 8…)</button>
+      </div>
+      <p class="log" id="scheduleLog"></p>
+
+      <p class="compare" id="compareLine"></p>
+
+      <hr class="divider" />
+      <p class="code-title">The same oracle as a program</p>
+      <p class="code-sub">
+        One helper qubit per edge holds “these two vertices differ”. The answers are
+        ANDed onto a target qubit, and the target — prepared in |−⟩ — turns the answer
+        into a sign flip by phase kickback. The edge checks are then run backwards so
+        the helpers return to |0⟩, ready for the next round.
+      </p>
+      <pre id="codeEdge"></pre>
+      <pre id="codeOracle"></pre>
+      <pre id="codeSearch"></pre>
+      <p class="scale-note" id="scaleNote"></p>
+    </div>
+
+    <script>
+      "use strict";
+      var $ = function (id) { return document.getElementById(id); };
+
+      var COLOR_NAMES = ["blue", "orange", "green"];
+      var COLOR_HEX = ["#2e6f8e", "#c65d21", "#3e7d4e"];
+      var NOCOLOR_HEX = "#c9c2b4";
+
+      var PRESETS = [
+        {
+          name: "Triangle · 3 colors",
+          nV: 3, nC: 3,
+          pos: [[320, 52], [148, 268], [492, 268]],
+          edges: [[0, 1], [1, 2], [0, 2]],
+          note: "Three vertices, each joined to the other two. With 3 colors, a valid coloring uses every color exactly once."
+        },
+        {
+          name: "Square · 2 colors",
+          nV: 4, nC: 2,
+          pos: [[168, 72], [472, 72], [472, 268], [168, 268]],
+          edges: [[0, 1], [1, 2], [2, 3], [3, 0]],
+          note: "A four-cycle with 2 colors. Only the two alternating colorings work — opposite vertices share a color."
+        },
+        {
+          name: "Triangle · 2 colors",
+          nV: 3, nC: 2,
+          pos: [[320, 52], [148, 268], [492, 268]],
+          edges: [[0, 1], [1, 2], [0, 2]],
+          note: "The same triangle, but only 2 colors. Three mutually adjacent vertices cannot share two colors — there is no valid coloring at all."
+        }
+      ];
+
+      // Search-space facts for a preset: each vertex needs ceil(log2 nC) qubits,
+      // so the register holds N = (2^bits)^nV states; only patterns < nC are colors.
+      function facts(p) {
+        var bits = Math.ceil(Math.log2(p.nC));
+        var per = 1 << bits;
+        var N = Math.pow(per, p.nV);
+        var sols = [], nons = [];
+        for (var a = 0; a < N; a++) {
+          var pat = [], x = a;
+          for (var v = 0; v < p.nV; v++) { pat.push(x % per); x = Math.floor(x / per); }
+          var ok = true;
+          for (var i = 0; i < p.nV; i++) { if (pat[i] >= p.nC) { ok = false; break; } }
+          if (ok) {
+            for (var e = 0; e < p.edges.length; e++) {
+              if (pat[p.edges[e][0]] === pat[p.edges[e][1]]) { ok = false; break; }
+            }
+          }
+          (ok ? sols : nons).push(pat);
+        }
+        var M = sols.length;
+        var theta = M === 0 ? 0 : Math.asin(Math.sqrt(M / N));
+        // Sweet spot: the FIRST k that brings (2k+1)θ closest to 90° — the
+        // standard (π/4)·√(N/M) estimate. (A plain argmax over many k would
+        // pick a later near-perfect rotation, which is not the sweet spot.)
+        var sweet = -1, best = -1;
+        if (M > 0) {
+          sweet = Math.max(0, Math.round((Math.PI / 2 - theta) / (2 * theta)));
+          best = Math.pow(Math.sin((2 * sweet + 1) * theta), 2);
+        }
+        return { bits: bits, per: per, N: N, M: M, sols: sols, nons: nons,
+                 theta: theta, sweet: sweet, sweetP: best };
+      }
+
+      function conflictsOf(p, pat) {
+        var bad = [];
+        for (var v = 0; v < p.nV; v++) {
+          if (pat[v] >= p.nC) { bad.push("v" + v + " has no color"); }
+        }
+        for (var e = 0; e < p.edges.length; e++) {
+          var u = p.edges[e][0], w = p.edges[e][1];
+          if (pat[u] < p.nC && pat[w] < p.nC && pat[u] === pat[w]) {
+            bad.push("edge v" + u + "–v" + w + " joins two " + COLOR_NAMES[pat[u]] + " vertices");
+          }
+        }
+        return bad;
+      }
+
+      var state = {
+        preset: 0, k: 0,
+        manual: null,       // learner's coloring, one color index per vertex
+        measured: null,     // last measured assignment (patterns), or null
+        checked: false,     // "Check my coloring" pressed for the current coloring
+        tallySol: 0, tallyNon: 0
+      };
+
+      function cur() { return PRESETS[state.preset]; }
+      function curFacts() { return facts(cur()); }
+
+      function pSolution(k) {
+        var f = curFacts();
+        if (f.M === 0) { return 0; }
+        return Math.pow(Math.sin((2 * k + 1) * f.theta), 2);
+      }
+      function angleDeg(k) {
+        var f = curFacts();
+        return (2 * k + 1) * f.theta * 180 / Math.PI;
+      }
+
+      function patLabel(pat) {
+        var p = cur();
+        return pat.map(function (c, v) {
+          return "v" + v + "=" + (c >= p.nC ? "no color (–)" : COLOR_NAMES[c]);
+        }).join(", ");
+      }
+
+      function drawGraph() {
+        var p = cur();
+        var show = state.measured || state.manual;
+        var svg = $("graphSvg");
+        var s = "";
+        var badEdges = {};
+        if (state.checked || state.measured) {
+          for (var e = 0; e < p.edges.length; e++) {
+            var u = p.edges[e][0], w = p.edges[e][1];
+            if (show[u] < p.nC && show[w] < p.nC && show[u] === show[w]) { badEdges[e] = true; }
+          }
+        }
+        for (var e2 = 0; e2 < p.edges.length; e2++) {
+          var a = p.pos[p.edges[e2][0]], b = p.pos[p.edges[e2][1]];
+          s += '<line class="edge' + (badEdges[e2] ? " conflict" : "") +
+               '" x1="' + a[0] + '" y1="' + a[1] + '" x2="' + b[0] + '" y2="' + b[1] + '" />';
+        }
+        for (var v = 0; v < p.nV; v++) {
+          var c = show[v];
+          var fill = c >= p.nC ? NOCOLOR_HEX : COLOR_HEX[c];
+          var cls = c >= p.nC ? "vertex nocolor" : "vertex";
+          s += '<g class="' + cls + '" data-v="' + v + '">' +
+               '<circle cx="' + p.pos[v][0] + '" cy="' + p.pos[v][1] + '" r="34" fill="' + fill + '" />' +
+               '<text x="' + p.pos[v][0] + '" y="' + p.pos[v][1] + '">v' + v + "</text></g>";
+        }
+        svg.innerHTML = s;
+        var verts = svg.querySelectorAll(".vertex");
+        for (var i = 0; i < verts.length; i++) {
+          verts[i].addEventListener("click", function (ev) {
+            var vtx = parseInt(ev.currentTarget.getAttribute("data-v"), 10);
+            state.manual[vtx] = (state.manual[vtx] + 1) % cur().nC;
+            state.measured = null;
+            state.checked = false;
+            $("graphNote").textContent = "Your coloring — press “Check my coloring” to test it against every edge.";
+            drawGraph();
+          });
+        }
+      }
+
+      function render() {
+        var p = cur(), f = curFacts();
+        var k = state.k, P = pSolution(k);
+        var markedAmp = f.M === 0 ? 0 : Math.sin((2 * k + 1) * f.theta);
+        var otherAmp = (f.M === 0 || f.M === f.N) ? 0 :
+          Math.cos((2 * k + 1) * f.theta) / Math.sqrt(f.N - f.M);
+
+        $("legendLine").innerHTML = "Colors: " +
+          COLOR_NAMES.slice(0, p.nC).map(function (n, i) {
+            return '<span class="sw" style="background:' + COLOR_HEX[i] + '"></span>' + n;
+          }).join("") +
+          (p.nC < f.per ? ' <span class="sw" style="background:' + NOCOLOR_HEX + '"></span>gray = no color (pattern 11)' : "") +
+          " · click a vertex to change its color.";
+
+        // Dial: needle at the state angle, folded onto the 0–180° semicircle.
+        var ang = angleDeg(k) % 180;
+        var rad = ang * Math.PI / 180;
+        var nx = 75 - 58 * Math.cos(rad), ny = 74 - 58 * Math.sin(rad);
+        $("dialNeedle").setAttribute("x2", nx.toFixed(1));
+        $("dialNeedle").setAttribute("y2", ny.toFixed(1));
+        $("dialRead").innerHTML =
+          "State angle (2k+1)θ = <b>" + angleDeg(k).toFixed(1) + "°</b><br>" +
+          "θ = <b>" + (f.theta * 180 / Math.PI).toFixed(1) + "°</b> · " +
+          "N = <b>" + f.N + "</b>, M = <b>" + f.M + "</b><br>" +
+          "Each round turns the state by 2θ ≈ <b>" + (2 * f.theta * 180 / Math.PI).toFixed(1) + "°</b> toward a solution.";
+
+        $("stateLine").textContent =
+          "After " + k + " iteration" + (k === 1 ? "" : "s") + ": " +
+          "P(solution) = sin²(" + angleDeg(k).toFixed(1) + "°) = " + (P * 100).toFixed(2) + "%";
+        $("stateSub").textContent = f.M === 0
+          ? "No solutions exist, so θ = 0 and the state never rotates — Grover has nothing to amplify."
+          : "The marked amplitude is sin(" + angleDeg(k).toFixed(1) + "°) = " + markedAmp.toFixed(4) +
+            "; each of the other " + (f.N - f.M) + " assignments holds " + otherAmp.toFixed(4) + ".";
+
+        var bars = $("bars");
+        bars.innerHTML =
+          '<div class="bar-row"><div class="bar-label"><span><span class="marked-tag">P(a valid coloring)</span></span><span><b>' + (P * 100).toFixed(2) + "%</b></span></div>" +
+          '<div class="bar-track"><div class="bar-fill marked" style="width:' + (P * 100).toFixed(1) + '%"></div></div></div>' +
+          '<div class="bar-row"><div class="bar-label"><span>Marked amplitude (each solution)</span><span><b>' + markedAmp.toFixed(4) + "</b></span></div>" +
+          '<div class="bar-track"><div class="bar-fill good" style="width:' + (Math.abs(markedAmp) * 100).toFixed(1) + '%"></div></div></div>' +
+          '<div class="bar-row"><div class="bar-label"><span>Each other assignment’s amplitude</span><span><b>' + otherAmp.toFixed(4) + "</b></span></div>" +
+          '<div class="bar-track"><div class="bar-fill" style="width:' + (Math.abs(otherAmp) * 100).toFixed(1) + '%"></div></div></div>';
+
+        $("statK").textContent = String(k);
+        $("statTheta").textContent = f.M === 0 ? "0°" : (f.theta * 180 / Math.PI).toFixed(1) + "°";
+        $("statSweet").textContent = f.M === 0
+          ? "none" : f.sweet + " (" + (f.sweetP * 100).toFixed(2) + "%)";
+        $("statProb").textContent = (P * 100).toFixed(2) + "%";
+
+        $("btnSweet").disabled = f.M === 0 || k === f.sweet;
+
+        var classicalAvg = f.M === 0 ? "—" : ((f.N + 1) / (f.M + 1)).toFixed(1);
+        var classicalWorst = f.M === 0 ? "—" : String(f.N - f.M + 1);
+        $("compareLine").innerHTML = f.M === 0
+          ? "<b>Classically:</b> no coloring exists, so any number of checks finds nothing. <b>Grover:</b> θ = 0, the state never rotates, and every measurement returns an assignment that fails the check. Grover cannot prove there is no coloring — measuring M takes quantum counting, a later lesson."
+          : "<b>Classically:</b> check colorings one at a time — about <b>" + classicalAvg +
+            "</b> checks on average, <b>" + classicalWorst + "</b> in the worst case. <b>Grover:</b> <b>" +
+            f.sweet + "</b> oracle call" + (f.sweet === 1 ? "" : "s") + " at the sweet spot, with a <b>" +
+            (f.sweetP * 100).toFixed(2) + "%</b> chance. The oracle is the only new part — the amplification is the same as the last two lessons.";
+
+        drawGraph();
+      }
+
+      function sampleAssignment() {
+        var f = curFacts();
+        var P = pSolution(state.k);
+        var pool = Math.random() < P ? f.sols : f.nons;
+        return pool[Math.floor(Math.random() * pool.length)];
+      }
+
+      function describeMeasured(pat) {
+        var p = cur();
+        var bad = conflictsOf(p, pat);
+        if (bad.length === 0) {
+          return { ok: true, text: "Measured <b>" + patLabel(pat) + "</b> — a <span class=\"ok\">valid coloring ✓</span>. Every edge joins two different colors." };
+        }
+        return { ok: false, text: "Measured <b>" + patLabel(pat) + "</b> — <span class=\"bad\">not a coloring</span>: " + bad.join("; ") + "." };
+      }
+
+      function setPreset(i) {
+        state.preset = i;
+        state.k = 0;
+        state.manual = [];
+        for (var v = 0; v < cur().nV; v++) { state.manual.push(0); }
+        state.measured = null;
+        state.checked = false;
+        state.tallySol = 0; state.tallyNon = 0;
+        var chips = $("presetChips").querySelectorAll(".chip");
+        for (var c = 0; c < chips.length; c++) {
+          chips[c].classList.toggle("active", parseInt(chips[c].getAttribute("data-preset"), 10) === i);
+        }
+        $("graphNote").textContent = cur().note + " Click a vertex to color it yourself, then check it — or run Grover below.";
+        $("stepLog").textContent = "";
+        $("measureOut").textContent = "";
+        $("tallyLine").textContent = "";
+        $("scheduleLog").textContent = "";
+        render();
+      }
+
+      $("presetChips").addEventListener("click", function (ev) {
+        var t = ev.target.closest("[data-preset]");
+        if (t) { setPreset(parseInt(t.getAttribute("data-preset"), 10)); }
+      });
+
+      $("checkColorBtn").addEventListener("click", function () {
+        var p = cur();
+        var bad = conflictsOf(p, state.manual);
+        state.measured = null;
+        state.checked = true;
+        if (bad.length === 0) {
+          $("graphNote").innerHTML = "<span class=\"ok\">Valid coloring ✓</span> — " + patLabel(state.manual) + ". Every edge joins two different colors.";
+        } else {
+          $("graphNote").innerHTML = "<span class=\"bad\">Not a coloring.</span> " + bad.join("; ") + ". The conflicting edges are drawn in red — change one endpoint and try again.";
+        }
+        drawGraph();
+      });
+
+      $("btnShuffle").addEventListener("click", function () {
+        var p = cur();
+        for (var v = 0; v < p.nV; v++) { state.manual[v] = Math.floor(Math.random() * p.nC); }
+        state.measured = null;
+        state.checked = false;
+        $("graphNote").textContent = "Scrambled — press “Check my coloring” to test it against every edge.";
+        drawGraph();
+      });
+
+      $("btnIter").addEventListener("click", function () {
+        state.k += 1;
+        var f = curFacts();
+        $("stepLog").innerHTML = "Iteration <b>" + state.k + "</b>: oracle flips the sign of the " +
+          f.M + " valid coloring" + (f.M === 1 ? "" : "s") + ", diffusion reflects about the average — " +
+          "P(solution) is now <b>" + (pSolution(state.k) * 100).toFixed(2) + "%</b>." +
+          (state.k > f.sweet && f.M > 0 ? " Past the sweet spot now — more rounds rotate away again." : "");
+        render();
+      });
+
+      $("btnSweet").addEventListener("click", function () {
+        var f = curFacts();
+        state.k = f.sweet;
+        $("stepLog").innerHTML = "Ran to the sweet spot: <b>" + f.sweet + "</b> iteration" +
+          (f.sweet === 1 ? "" : "s") + " — P(solution) = <b>" + (f.sweetP * 100).toFixed(2) +
+          "%</b>. Measure now and you almost certainly get a valid coloring.";
+        render();
+      });
+
+      $("btnReset").addEventListener("click", function () {
+        state.k = 0;
+        state.measured = null;
+        state.checked = false;
+        state.tallySol = 0; state.tallyNon = 0;
+        $("stepLog").textContent = "";
+        $("measureOut").textContent = "";
+        $("tallyLine").textContent = "";
+        $("scheduleLog").textContent = "";
+        render();
+      });
+
+      $("btnMeasure1").addEventListener("click", function () {
+        var pat = sampleAssignment();
+        state.measured = pat;
+        var d = describeMeasured(pat);
+        $("measureOut").innerHTML = d.text + " (That is one sample from the state after " + state.k + " iteration" + (state.k === 1 ? "" : "s") + ".)";
+        drawGraph();
+      });
+
+      $("btnMeasure100").addEventListener("click", function () {
+        var sol = 0;
+        for (var i = 0; i < 100; i++) {
+          var pat = sampleAssignment();
+          if (conflictsOf(cur(), pat).length === 0) { sol += 1; }
+        }
+        state.tallySol = sol; state.tallyNon = 100 - sol;
+        $("tallyLine").innerHTML = "100 fresh copies after <b>" + state.k + "</b> iteration" +
+          (state.k === 1 ? "" : "s") + ": <b>" + sol + "</b> valid colorings, <b>" + (100 - sol) +
+          "</b> not. Expected share: <b>" + (pSolution(state.k) * 100).toFixed(1) + "%</b>.";
+      });
+
+      $("btnSchedule").addEventListener("click", function () {
+        var f = curFacts();
+        var total = 0, found = null, lines = [];
+        var tries = [1, 2, 4, 8];
+        for (var t = 0; t < tries.length; t++) {
+          var kk = tries[t];
+          state.k = kk;
+          total += kk;
+          var pat = sampleAssignment();
+          var d = conflictsOf(cur(), pat).length === 0;
+          lines.push("Try <b>" + kk + "</b> iteration" + (kk === 1 ? "" : "s") +
+            " (P = " + (pSolution(kk) * 100).toFixed(1) + "%): measured " + patLabel(pat) +
+            " — " + (d ? "<span class=\"ok\">valid coloring ✓</span>" : "<span class=\"bad\">fails the check</span>"));
+          if (d) { found = pat; break; }
+        }
+        render();
+        if (found) {
+          state.measured = found;
+          drawGraph();
+          $("scheduleLog").innerHTML = lines.join("<br>") + "<br>Found a valid coloring after <b>" +
+            total + "</b> oracle calls in total — without ever knowing M = " + f.M +
+            " in advance. The geometric schedule costs about √(N/M) calls overall, same order as Grover with M known.";
+        } else {
+          $("scheduleLog").innerHTML = lines.join("<br>") + "<br><span class=\"bad\">No coloring found after " + total +
+            " oracle calls.</span> That does not prove none exists — Grover can only find a solution, never certify its absence. Measuring M takes quantum counting (a later lesson).";
+        }
+      });
+
+      $("codeEdge").textContent =
+        "// One edge: the helper qubit ends |1⟩ exactly when the two colors DIFFER.\n" +
+        "operation CheckDifferent (a : Qubit[], b : Qubit[], edgeOk : Qubit) : Unit is Adj + Ctl {\n" +
+        "    ApplyToEachCA(CNOT, Zipped(a, b));   // b becomes a XOR b\n" +
+        "    ApplyToEachA(X, b);                  // b is 11... exactly when a == b\n" +
+        "    Controlled X(b, edgeOk);             // mark \"equal\"\n" +
+        "    ApplyToEachA(X, b);                  // undo the flip\n" +
+        "    ApplyToEachCA(CNOT, Zipped(a, b));   // undo the XOR\n" +
+        "    X(edgeOk);                           // equal -> 0, different -> 1\n" +
+        "}";
+      $("codeOracle").textContent =
+        "// The graph-coloring oracle: flips the phase exactly on valid colorings.\n" +
+        "// Shown for the triangle with 3 colors: 2 qubits per vertex, in vertex order.\n" +
+        "operation GraphColoringOracle (\n" +
+        "    qs : Qubit[],            // 2 qubits per vertex\n" +
+        "    edges : (Int, Int)[],\n" +
+        "    target : Qubit           // prepared in |-> for phase kickback\n" +
+        ") : Unit is Adj + Ctl {\n" +
+        "    use edgeOk = Qubit[Length(edges)];\n" +
+        "    for (i, (u, v)) in Enumerated(edges) {\n" +
+        "        // the two 2-qubit registers for vertices u and v:\n" +
+        "        CheckDifferent(qs[2 * u .. 2 * u + 1], qs[2 * v .. 2 * v + 1], edgeOk[i]);\n" +
+        "    }\n" +
+        "    // Flip the target only when EVERY edge is OK:\n" +
+        "    Controlled X(edgeOk, target);\n" +
+        "    // Uncompute the edge helpers, so the next round starts clean:\n" +
+        "    for (i, (u, v)) in Enumerated(edges) {\n" +
+        "        Adjoint CheckDifferent(qs[2 * u .. 2 * u + 1], qs[2 * v .. 2 * v + 1], edgeOk[i]);\n" +
+        "    }\n" +
+        "}";
+      $("codeSearch").textContent =
+        "// Search without knowing M: guess the round count, check classically, double it.\n" +
+        "operation FindColoring (nVertices : Int, edges : (Int, Int)[]) : Result[] {\n" +
+        "    mutable rounds = 1;\n" +
+        "    mutable found = false;\n" +
+        "    mutable coloring = new Result[0];\n" +
+        "    while (not found) {\n" +
+        "        use qs = Qubit[nVertices * 2];   // 2 qubits per vertex (3 colors)\n" +
+        "        ApplyToEachA(H, qs);             // spread: try everything at once\n" +
+        "        for _ in 1..rounds {\n" +
+        "            // oracle + diffusion, as in the last two lessons\n" +
+        "            use target = Qubit();\n" +
+        "            X(target); H(target);        // target in |->\n" +
+        "            GraphColoringOracle(qs, edges, target);\n" +
+        "            H(target); X(target);        // target back to |0>\n" +
+        "            // ... diffusion about the average ...\n" +
+        "        }\n" +
+        "        let measured = MeasureEachZ(qs); // one classical candidate\n" +
+        "        if (IsValidColoring(measured, edges)) {\n" +
+        "            set found = true;\n" +
+        "            set coloring = measured;\n" +
+        "        }\n" +
+        "        set rounds *= 2;                 // try twice as many rounds next time\n" +
+        "    }\n" +
+        "    return coloring;\n" +
+        "}";
+      $("scaleNote").innerHTML =
+        "The same oracle shape scales: one edge-check per edge, one helper qubit per edge. " +
+        "A graph with <b>10 vertices and 3 colors</b> needs 20 qubits for the colors and holds " +
+        "2<sup>20</sup> ≈ a million states — Grover still needs only about √(N/M) rounds, " +
+        "a few hundred calls against hundreds of thousands of classical checks when valid " +
+        "colorings are rare. The oracle grows with the edges; the search stays a square root.";
+
+      setPreset(0);
+    </script>
+  </body>
+</html>
