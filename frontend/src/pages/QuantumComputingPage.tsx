@@ -244,6 +244,19 @@ const LESSONS = [
         '4 × 6 + 1 = 25 lines — every layer gains a gate and the controlled-Z gains a control, so the hand-rolled version grows with the register while the library version stays at 5 lines. Dropping one X from the first X layer breaks the reflection: the marked item’s probability falls from 100% to 0% — after one iteration the state lands on |00⟩ instead of the marked item. (Dropping one from the second X layer would change nothing: that only alters the phases, which a measurement cannot see.) The library version cannot drop a gate, because it is written once and tested.',
     },
   },
+  {
+    slug: 'robust-quantum-programs',
+    title: 'Writing Robust Quantum Programs: Adjoints, Controls, and Functors',
+    intro:
+      'Every gate you have met is reversible: each one has an inverse that undoes it, and the language can build that inverse for you — that is the adjoint. An operation that promises "is Adj" can be run backwards with one word: Adjoint. The adjoint of a sequence is the adjoints of the gates in the reverse order — the last gate applied is the first one undone — and getting the order wrong leaves you somewhere else entirely. H, X and Z are their own adjoints; S and T turn the other way, so S† and T† are quarter-turns and eighth-turns in reverse. The second promise is "is Ctl": the operation can be run under a control — it only happens where a control qubit is 1. Controlled X is the CNOT you already know; any operation can be controlled, including one you wrote yourself, with any number of controls. Adjoint and Controlled are called functors: they take an operation and return a new operation, the way ApplyToEachA took an operation in the last lesson. The promises matter for real programs. The SAT and coloring oracles from the last two lessons compute into helper qubits and then clean them up by running the adjoint of the computation — uncomputation — so the helpers are back to |0⟩ for the next round. And a later lesson, phase estimation, runs an oracle under a control, which only works because the oracle promises is Ctl. Not every operation can make these promises: measuring destroys the mix, so there is no way to un-measure, and Reset throws information away — neither can be Adj or Ctl. Worked example: build the operation H then S then X and run it on |0⟩. H gives |+⟩ = (|0⟩ + |1⟩)/√2; S turns it into (|0⟩ + i|1⟩)/√2; X swaps the amplitudes, giving (i|0⟩ + |1⟩)/√2. Now undo it: apply the adjoints in reverse order — X, then S†, then H. X gives (|0⟩ + i|1⟩)/√2 back; S† turns the i into 1, giving |+⟩; H turns |+⟩ back into |0⟩. The operation is exactly undone. Undo it in the forward order instead — H, then S†, then X — and you land on a 50/50 mix, not |0⟩: the order is the whole trick.',
+    animation: '/lessons/quantum-computing/animations/robust-quantum-programs.html',
+    check: {
+      question:
+        'You write the operation H then S and run it on |0⟩. What is its adjoint, and in what order do its gates run? What happens if you apply the adjoints in the forward order (H, then S†) instead of the reverse order?',
+      answer:
+        'The adjoint is S† then H — the adjoints of the gates, in reverse order: the last gate applied is the first one undone. Applied after H then S, it returns the qubit exactly to |0⟩: S† turns (|0⟩ + i|1⟩)/√2 back into |+⟩, and H turns |+⟩ into |0⟩. In the forward order — H then S† — you end up in the state ((1+i)/2)|0⟩ − ((1+i)/2)|1⟩, which measures 50/50: the mix is not undone at all. An operation undone in the wrong order is not undone.',
+    },
+  },
 ];
 export default function QuantumComputingPage() {
   const { slug } = useParams();
