@@ -1,0 +1,795 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>Using Quantum Libraries — Animation</title>
+    <style>
+      :root {
+        --bg: #f6f4ef;
+        --surface: #ffffff;
+        --ink: #1d2430;
+        --ink-soft: #5a6472;
+        --line: #e3ded2;
+        --accent: #2e6f8e;
+        --good: #3e7d4e;
+        --bad: #b3402e;
+        --plain: #8a7a5f;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #14161a;
+          --surface: #1e2126;
+          --ink: #ece9e2;
+          --ink-soft: #a7aeb9;
+          --line: #33373f;
+          --accent: #6db3d8;
+          --good: #6fbf82;
+          --bad: #e07a63;
+          --plain: #a89a7d;
+        }
+      }
+
+      * { box-sizing: border-box; }
+      html, body { margin: 0; padding: 0; }
+
+      body {
+        background: var(--bg);
+        color: var(--ink);
+        font-family: "Avenir Next", "Segoe UI", system-ui, -apple-system, sans-serif;
+        min-height: 100svh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 24px 16px;
+      }
+
+      .stage {
+        width: 100%;
+        max-width: 640px;
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        padding: 28px 26px 24px;
+        text-align: center;
+      }
+
+      .caption {
+        font-size: 15px;
+        font-weight: 600;
+        letter-spacing: 0.02em;
+        color: var(--ink-soft);
+        margin: 0 0 6px;
+      }
+      .caption .step { color: var(--accent); font-variant-numeric: tabular-nums; }
+      .sub {
+        font-size: 13.5px;
+        color: var(--ink-soft);
+        margin: 0 0 14px;
+        line-height: 1.55;
+      }
+      .sub b { color: var(--ink); }
+
+      .controls {
+        display: flex;
+        gap: 8px;
+        justify-content: center;
+        flex-wrap: wrap;
+        margin: 4px 0 16px;
+      }
+      .chip {
+        border: 1px solid var(--accent);
+        background: transparent;
+        color: var(--accent);
+        font: inherit;
+        font-size: 14px;
+        font-weight: 600;
+        border-radius: 999px;
+        padding: 7px 13px;
+        cursor: pointer;
+      }
+      .chip:hover { background: var(--accent); color: #fff; }
+      .chip.active { background: var(--accent); color: #fff; }
+      .chip.ghost {
+        border-color: var(--line);
+        color: var(--ink-soft);
+      }
+      .chip.ghost:hover { background: var(--line); color: var(--ink); }
+      .chip.go {
+        background: var(--accent);
+        color: #fff;
+      }
+      .chip.go:hover { opacity: 0.85; }
+      .chip.warn {
+        border-color: var(--bad);
+        color: var(--bad);
+      }
+      .chip.warn:hover { background: var(--bad); color: #fff; }
+      .chip:disabled {
+        opacity: 0.45;
+        cursor: default;
+      }
+      .chip:disabled:hover { background: transparent; color: var(--accent); }
+      .chip.go:disabled:hover { background: var(--accent); color: #fff; }
+      .chip.warn:disabled:hover { background: transparent; color: var(--bad); }
+
+      .doccard {
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        background: var(--bg);
+        padding: 14px 16px;
+        margin: 0 0 16px;
+        text-align: left;
+      }
+      .doccard .doc-name {
+        font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+        font-size: 17px;
+        font-weight: 700;
+        margin: 0 0 8px;
+      }
+      .doccard .doc-row {
+        font-size: 13.5px;
+        color: var(--ink-soft);
+        line-height: 1.55;
+        margin: 0 0 4px;
+      }
+      .doccard .doc-row b { color: var(--ink); }
+      .doccard pre {
+        margin: 10px 0 0;
+      }
+
+      .code-cols {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 10px;
+        text-align: left;
+      }
+      @media (max-width: 560px) {
+        .code-cols { grid-template-columns: 1fr; }
+      }
+      .code-col-title {
+        font-size: 13.5px;
+        font-weight: 600;
+        color: var(--ink-soft);
+        margin: 0 0 6px;
+      }
+      .code-col-title b { color: var(--ink); }
+
+      .state {
+        font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+        font-size: clamp(12px, 3.4vw, 16px);
+        font-weight: 700;
+        line-height: 1.5;
+        margin: 12px 0 2px;
+        word-break: break-word;
+      }
+      .state-sub {
+        font-size: 13.5px;
+        color: var(--ink-soft);
+        margin: 0 0 16px;
+        line-height: 1.5;
+      }
+
+      .bars { text-align: left; }
+      .bar-row { margin-bottom: 10px; }
+      .bar-label {
+        display: flex;
+        justify-content: space-between;
+        font-size: 13px;
+        color: var(--ink-soft);
+        margin-bottom: 4px;
+        font-variant-numeric: tabular-nums;
+      }
+      .bar-label b { color: var(--ink); }
+      .bar-label .marked-tag { color: var(--accent); font-weight: 700; }
+      .bar-track {
+        height: 12px;
+        background: var(--line);
+        border-radius: 999px;
+        overflow: hidden;
+      }
+      .bar-fill {
+        height: 100%;
+        border-radius: 999px;
+        background: var(--plain);
+        transition: width 0.35s ease;
+      }
+      .bar-fill.marked { background: var(--accent); }
+      .bar-fill.good { background: var(--good); }
+      .bar-fill.bad { background: var(--bad); }
+
+      .stats {
+        display: flex;
+        gap: 10px;
+        justify-content: center;
+        flex-wrap: wrap;
+        margin: 14px 0 4px;
+      }
+      .stat {
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        padding: 8px 12px;
+        min-width: 110px;
+      }
+      .stat .num {
+        font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+        font-size: 18px;
+        font-weight: 700;
+        font-variant-numeric: tabular-nums;
+      }
+      .stat .lbl { font-size: 12px; color: var(--ink-soft); margin-top: 2px; }
+
+      .log {
+        font-size: 13.5px;
+        color: var(--ink-soft);
+        line-height: 1.55;
+        margin: 12px 0 0;
+        min-height: 40px;
+      }
+      .log b { color: var(--ink); }
+      .log .ok { color: var(--good); font-weight: 700; }
+      .log .bad { color: var(--bad); font-weight: 700; }
+
+      .measure-out {
+        font-size: 13.5px;
+        color: var(--ink-soft);
+        line-height: 1.55;
+        margin: 10px 0 0;
+        min-height: 20px;
+      }
+      .measure-out b { color: var(--ink); }
+      .measure-out .ok { color: var(--good); font-weight: 700; }
+      .measure-out .bad { color: var(--bad); font-weight: 700; }
+
+      .slider-row {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 12px;
+        flex-wrap: wrap;
+        margin: 0 0 6px;
+        font-size: 13.5px;
+        color: var(--ink-soft);
+      }
+      .slider-row b { color: var(--ink); }
+      .slider-row input[type="range"] { width: 180px; accent-color: var(--accent); }
+
+      .compare {
+        font-size: 13.5px;
+        color: var(--ink-soft);
+        line-height: 1.55;
+        margin: 14px 0 0;
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        padding: 10px 12px;
+        text-align: left;
+      }
+      .compare b { color: var(--ink); }
+
+      .divider {
+        border: none;
+        border-top: 1px solid var(--line);
+        margin: 20px 0 16px;
+      }
+      .code-title {
+        font-size: 15px;
+        font-weight: 600;
+        color: var(--ink-soft);
+        margin: 0 0 4px;
+      }
+      .code-sub {
+        font-size: 13.5px;
+        color: var(--ink-soft);
+        margin: 0 0 12px;
+        line-height: 1.55;
+      }
+      .code-sub b { color: var(--ink); }
+      pre {
+        text-align: left;
+        font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+        font-size: 12.5px;
+        line-height: 1.55;
+        background: var(--bg);
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        padding: 12px 14px;
+        margin: 0 0 10px;
+        overflow-x: auto;
+        white-space: pre;
+      }
+      .scale-note {
+        font-size: 13.5px;
+        color: var(--ink-soft);
+        line-height: 1.55;
+        margin: 12px 0 0;
+      }
+      .scale-note b { color: var(--ink); }
+    </style>
+  </head>
+  <body>
+    <div class="stage">
+      <p class="caption">Quantum libraries — <span class="step">the library lab</span></p>
+      <p class="sub">
+        Real programs are not written gate by gate. They are built from <b>library
+        operations</b> — named, tested moves you reuse. Read a doc card, compare
+        hand-rolled code with the library version, then run diffusion both ways —
+        and break it, to see why the library version is safer.
+      </p>
+
+      <p class="code-title">Read the doc card</p>
+      <p class="code-sub">
+        Every library operation comes with a job description: its <b>name</b>, what it
+        <b>takes</b>, what it <b>gives back</b>, and what it <b>promises</b>.
+        Operations are grouped into namespaces — chapters of the cookbook — so you
+        open the chapter you need. Pick an operation to read its card.
+      </p>
+      <div class="controls" id="opChips">
+        <button class="chip active" data-op="0">ApplyToEachA</button>
+        <button class="chip" data-op="1">Controlled X</button>
+        <button class="chip" data-op="2">MeasureEachZ</button>
+        <button class="chip" data-op="3">ResetAll</button>
+        <button class="chip" data-op="4">DumpMachine</button>
+        <button class="chip" data-op="5">PrepareArbitraryState</button>
+      </div>
+      <div class="doccard">
+        <p class="doc-name" id="docName"></p>
+        <p class="doc-row" id="docTakes"></p>
+        <p class="doc-row" id="docReturns"></p>
+        <p class="doc-row" id="docPromises"></p>
+        <pre id="docExample"></pre>
+      </div>
+
+      <hr class="divider" />
+      <p class="code-title">Hand-rolled vs library: diffusion</p>
+      <p class="code-sub">
+        Diffusion — the second half of every Grover iteration — is H, X, a
+        multi-controlled Z, X, H. Written out gate by gate it grows with the register:
+        <b>4n + 1 lines for n qubits</b>. The library version is the same
+        <b>5 lines for any n</b>. Pick a register size and compare.
+      </p>
+      <div class="controls" id="nChips">
+        <button class="chip active" data-n="2">2 qubits</button>
+        <button class="chip" data-n="3">3 qubits</button>
+        <button class="chip" data-n="4">4 qubits</button>
+        <button class="chip" data-n="5">5 qubits</button>
+        <button class="chip" data-n="6">6 qubits</button>
+      </div>
+      <div class="stats">
+        <div class="stat"><div class="num" id="statHand">9</div><div class="lbl">hand-rolled lines</div></div>
+        <div class="stat"><div class="num" id="statLib">5</div><div class="lbl">library lines</div></div>
+        <div class="stat"><div class="num" id="statN">4</div><div class="lbl">items in the search (N)</div></div>
+      </div>
+      <div class="code-cols">
+        <div>
+          <p class="code-col-title">Hand-rolled — <b id="handCount">9 lines</b></p>
+          <pre id="handCode"></pre>
+        </div>
+        <div>
+          <p class="code-col-title">Library — <b>5 lines, any n</b></p>
+          <pre id="libCode"></pre>
+        </div>
+      </div>
+
+      <hr class="divider" />
+      <p class="code-title">Run the diffusion — and break it</p>
+      <p class="code-sub">
+        One Grover iteration on your register: spread, oracle, then diffusion. The
+        simulator below runs the real circuit — all 2<sup>n</sup> amplitudes — so the
+        numbers are exact, not a formula. Pick a marked item, run it the library way
+        or the hand-rolled way, then try dropping one X gate and watch what happens.
+      </p>
+      <div class="slider-row">
+        <span>Marked item:</span>
+        <input type="range" id="markedSlider" min="0" max="3" step="1" value="2" />
+        <span id="markedLabel"></span>
+      </div>
+      <p class="state" id="stateLine"></p>
+      <p class="state-sub" id="stateSub"></p>
+      <div class="bars" id="bars"></div>
+      <div class="stats">
+        <div class="stat"><div class="num" id="statP">—</div><div class="lbl">P(marked) after 1 iteration</div></div>
+        <div class="stat"><div class="num" id="statTheory">—</div><div class="lbl">theory sin²(3θ)</div></div>
+        <div class="stat"><div class="num" id="statAmp">—</div><div class="lbl">marked amplitude</div></div>
+      </div>
+      <div class="controls">
+        <button class="chip go" id="btnRunLib">Run library diffusion</button>
+        <button class="chip" id="btnRunHand">Run hand-rolled diffusion</button>
+      </div>
+      <div class="controls">
+        <button class="chip warn" id="btnBreak1">Break it: drop one X (first X layer)</button>
+        <button class="chip warn" id="btnBreak2">Break it: drop one X (second X layer)</button>
+        <button class="chip ghost" id="btnResetRun">Reset</button>
+      </div>
+      <p class="log" id="runLog"></p>
+      <div class="controls">
+        <button class="chip" id="btnMeasure1">Measure once</button>
+        <button class="chip" id="btnMeasure100">Measure 100 fresh copies</button>
+      </div>
+      <p class="measure-out" id="measureOut"></p>
+      <p class="measure-out" id="tallyLine"></p>
+      <p class="compare" id="compareLine"></p>
+
+      <hr class="divider" />
+      <p class="code-title">The same ideas as a program</p>
+      <p class="code-sub">
+        Diffusion, written once as a library operation — it takes a register of any
+        size. And the bigger reuse: a search that takes the <b>oracle as an
+        argument</b>, so the same search runs the SAT oracle, the coloring oracle, or
+        any other.
+      </p>
+      <pre id="codeDiffusion"></pre>
+      <pre id="codeSearch"></pre>
+      <p class="scale-note" id="scaleNote"></p>
+    </div>
+
+    <script>
+      "use strict";
+      var $ = function (id) { return document.getElementById(id); };
+
+      // ---- Doc cards: the library operations in this lesson ----
+      var OPS = [
+        {
+          name: "ApplyToEachA",
+          takes: "Takes: one operation and a register of qubits.",
+          returns: "Gives back: nothing — it just runs the operation.",
+          promises: "Promises: the operation runs once on every qubit, in order — and it works for a register of any size, so the same line spreads 2 qubits or 20.",
+          example: "// Spread a whole register into an equal mix — one line, any size.\nApplyToEachA(H, qs);"
+        },
+        {
+          name: "Controlled X",
+          takes: "Takes: a list of control qubits, plus an operation and its target.",
+          returns: "Gives back: nothing — it runs the operation only where every control is 1.",
+          promises: "Promises: works with any number of controls — one call whether it has one control or five. If any control is 0, nothing happens at all.",
+          example: "// Flip the target only where all five controls are 1.\nControlled X(qs[0..4], target);"
+        },
+        {
+          name: "MeasureEachZ",
+          takes: "Takes: a register of qubits.",
+          returns: "Gives back: an array of results — one per qubit, in the same order.",
+          promises: "Promises: every qubit is measured in the Z basis (0 vs 1) and the results come back as one array you can read or return.",
+          example: "// Measure a whole register at once.\nlet bits = MeasureEachZ(qs);"
+        },
+        {
+          name: "ResetAll",
+          takes: "Takes: a register of qubits.",
+          returns: "Gives back: nothing — every qubit is returned to |0⟩.",
+          promises: "Promises: the register is clean and ready to reuse, however many qubits it holds. No qubit is left holding an old answer.",
+          example: "// Return the whole register to |0...0> for the next round.\nResetAll(qs);"
+        },
+        {
+          name: "DumpMachine",
+          takes: "Takes: nothing.",
+          returns: "Gives back: nothing — it prints the full state vector to the console.",
+          promises: "Promises: simulator only. Real hardware cannot show you the state — this is how you inspect a circuit while you are building it, the way the state inspector in the earlier lessons did.",
+          example: "// Print every amplitude, minus signs included.\nDumpMachine();"
+        },
+        {
+          name: "PrepareArbitraryState",
+          takes: "Takes: a list of amplitudes and a register of qubits.",
+          returns: "Gives back: nothing — the register ends up in exactly the state you described.",
+          promises: "Promises: any mix you can write down, it can build — the amplitudes just have to add up to 1 when squared. The library figures out the gates for you.",
+          example: "// Build (3/5)|0> + (4/5)|1> directly, no gates by hand.\nPrepareArbitraryState([Complex(0.6, 0.0), Complex(0.8, 0.0)], qs);"
+        }
+      ];
+
+      var LIB_CODE =
+        "ApplyToEachA(H, qs);\n" +
+        "ApplyToEachA(X, qs);\n" +
+        "Controlled Z(qs[0..Length(qs) - 2], qs[Length(qs) - 1]);\n" +
+        "ApplyToEachA(X, qs);\n" +
+        "ApplyToEachA(H, qs);";
+
+      function handCodeFor(n) {
+        var lines = [];
+        var q;
+        for (q = 0; q < n; q++) { lines.push("H(qs[" + q + "]);"); }
+        for (q = 0; q < n; q++) { lines.push("X(qs[" + q + "]);"); }
+        var ctrls = [];
+        for (q = 0; q < n - 1; q++) { ctrls.push("qs[" + q + "]"); }
+        lines.push("Controlled Z([" + ctrls.join(", ") + "], qs[" + (n - 1) + "]);");
+        for (q = 0; q < n; q++) { lines.push("X(qs[" + q + "]);"); }
+        for (q = 0; q < n; q++) { lines.push("H(qs[" + q + "]);"); }
+        return lines.join("\n");
+      }
+
+      function bitsOf(v, n) {
+        var s = "";
+        for (var i = n - 1; i >= 0; i--) { s += ((v >> i) & 1) ? "1" : "0"; }
+        return s;
+      }
+
+      // ---- Tiny state-vector simulator (the real circuit, all 2^n amplitudes) ----
+      // Qubit q is bit q of the basis index.
+      function runCircuit(n, marked, drop) {
+        // drop: null, or { layer: 1|2, q: <qubit> } — drop one X from that X layer.
+        var N = 1 << n;
+        var re = new Float64Array(N), im = new Float64Array(N);
+        re[0] = 1;
+        function applyH(q) {
+          var s = 1 << q, k = 1 / Math.SQRT2;
+          for (var i = 0; i < N; i += s * 2) {
+            for (var j = i; j < i + s; j++) {
+              var a = re[j], b = im[j], c = re[j + s], d = im[j + s];
+              re[j] = (a + c) * k; im[j] = (b + d) * k;
+              re[j + s] = (a - c) * k; im[j + s] = (b - d) * k;
+            }
+          }
+        }
+        function applyX(q) {
+          var s = 1 << q;
+          for (var i = 0; i < N; i += s * 2) {
+            for (var j = i; j < i + s; j++) {
+              var t = re[j]; re[j] = re[j + s]; re[j + s] = t;
+              var u = im[j]; im[j] = im[j + s]; im[j + s] = u;
+            }
+          }
+        }
+        function applyCZ(cs, t) {
+          for (var i = 0; i < N; i++) {
+            if (((i >> t) & 1) === 1) {
+              var all = true;
+              for (var c = 0; c < cs.length; c++) {
+                if (((i >> cs[c]) & 1) === 0) { all = false; break; }
+              }
+              if (all) { re[i] = -re[i]; im[i] = -im[i]; }
+            }
+          }
+        }
+        var q;
+        for (q = 0; q < n; q++) { applyH(q); }              // spread
+        re[marked] = -re[marked]; im[marked] = -im[marked]; // oracle: flip the marked sign
+        for (q = 0; q < n; q++) { applyH(q); }              // diffusion: H layer
+        for (q = 0; q < n; q++) {                            // diffusion: X layer 1
+          if (drop && drop.layer === 1 && q === drop.q) { continue; }
+          applyX(q);
+        }
+        var cs = [];
+        for (q = 0; q < n - 1; q++) { cs.push(q); }
+        applyCZ(cs, n - 1);                                  // multi-controlled Z
+        for (q = 0; q < n; q++) {                            // diffusion: X layer 2
+          if (drop && drop.layer === 2 && q === drop.q) { continue; }
+          applyX(q);
+        }
+        for (q = 0; q < n; q++) { applyH(q); }              // diffusion: H layer
+        var probs = new Float64Array(N), amps = new Float64Array(N);
+        // A global minus sign carries no information (it is the same state),
+        // so fix the phase to make the marked amplitude positive — the state
+        // then reads exactly as the lesson text describes it, e.g. |10>.
+        if (re[marked] < 0) {
+          for (var i = 0; i < N; i++) { re[i] = -re[i]; im[i] = -im[i]; }
+        }
+        for (var i = 0; i < N; i++) {
+          probs[i] = re[i] * re[i] + im[i] * im[i];
+          amps[i] = re[i];
+        }
+        return { probs: probs, amps: amps, markedAmp: re[marked] };
+      }
+
+      var state = {
+        n: 2,
+        marked: 2,
+        last: null,   // { probs, amps, markedAmp, label }
+        op: 0
+      };
+
+      function theta(n) { return Math.asin(1 / Math.sqrt(1 << n)); }
+      function theoryP(n) { return Math.pow(Math.sin(3 * theta(n)), 2); }
+
+      function setOp(i) {
+        state.op = i;
+        var chips = $("opChips").querySelectorAll(".chip");
+        for (var c = 0; c < chips.length; c++) {
+          chips[c].classList.toggle("active", parseInt(chips[c].getAttribute("data-op"), 10) === i);
+        }
+        var op = OPS[i];
+        $("docName").textContent = op.name;
+        $("docTakes").innerHTML = "<b>Takes:</b> " + op.takes.replace(/^Takes: /, "");
+        $("docReturns").innerHTML = "<b>Gives back:</b> " + op.returns.replace(/^Gives back: /, "");
+        $("docPromises").innerHTML = "<b>Promises:</b> " + op.promises.replace(/^Promises: /, "");
+        $("docExample").textContent = op.example;
+      }
+
+      function setN(n) {
+        state.n = n;
+        state.marked = Math.min(state.marked, (1 << n) - 1);
+        state.last = null;
+        var chips = $("nChips").querySelectorAll(".chip");
+        for (var c = 0; c < chips.length; c++) {
+          chips[c].classList.toggle("active", parseInt(chips[c].getAttribute("data-n"), 10) === n);
+        }
+        $("statHand").textContent = String(4 * n + 1);
+        $("handCount").textContent = (4 * n + 1) + " lines";
+        $("statLib").textContent = "5";
+        $("statN").textContent = String(1 << n);
+        $("handCode").textContent = handCodeFor(n);
+        $("libCode").textContent = LIB_CODE;
+        var slider = $("markedSlider");
+        slider.max = String((1 << n) - 1);
+        slider.value = String(state.marked);
+        renderRun();
+      }
+
+      function renderRun() {
+        var n = state.n, N = 1 << n;
+        $("markedLabel").innerHTML = "<b>" + bitsOf(state.marked, n) + "</b> (item " + state.marked + " of " + N + ")";
+        var th = theoryP(n);
+        if (!state.last) {
+          $("stateLine").textContent = "No run yet — press “Run library diffusion” to run one Grover iteration.";
+          $("stateSub").textContent = "Theory for one iteration: P(marked) = sin²(3θ) = " + (th * 100).toFixed(2) + "% (θ = " + (theta(n) * 180 / Math.PI).toFixed(1) + "°).";
+          $("bars").innerHTML = "";
+          $("statP").textContent = "—";
+          $("statTheory").textContent = (th * 100).toFixed(2) + "%";
+          $("statAmp").textContent = "—";
+          $("compareLine").innerHTML = "<b>Hand-rolled vs library:</b> for " + n + " qubits the hand-rolled diffusion is <b>" + (4 * n + 1) + " lines</b> and the library version is <b>5 lines</b> — and both build the same circuit, so both give the same answer. The difference is what can go wrong while writing them.";
+          return;
+        }
+        var L = state.last;
+        var p = L.probs[state.marked];
+        var otherAvg = (1 - p) / (N - 1);
+        $("stateLine").textContent = L.label + ": P(" + bitsOf(state.marked, n) + ") = " + (p * 100).toFixed(2) + "%";
+        $("stateSub").textContent = "Marked amplitude " + L.markedAmp.toFixed(4) +
+          " · each other item holds about " + (otherAvg * 100).toFixed(2) + "% on average." +
+          (L.note ? " " + L.note : "");
+        $("bars").innerHTML =
+          '<div class="bar-row"><div class="bar-label"><span><span class="marked-tag">P(marked item ' + bitsOf(state.marked, n) + ')</span></span><span><b>' + (p * 100).toFixed(2) + "%</b></span></div>" +
+          '<div class="bar-track"><div class="bar-fill ' + (L.bad ? "bad" : "marked") + '" style="width:' + (p * 100).toFixed(1) + '%"></div></div></div>' +
+          '<div class="bar-row"><div class="bar-label"><span>Average P of each other item</span><span><b>' + (otherAvg * 100).toFixed(2) + "%</b></span></div>" +
+          '<div class="bar-track"><div class="bar-fill" style="width:' + Math.min(100, otherAvg * 100 * 4).toFixed(1) + '%"></div></div></div>' +
+          '<div class="bar-row"><div class="bar-label"><span>Theory sin²(3θ) — what the correct circuit gives</span><span><b>' + (th * 100).toFixed(2) + "%</b></span></div>" +
+          '<div class="bar-track"><div class="bar-fill good" style="width:' + (th * 100).toFixed(1) + '%"></div></div></div>';
+        $("statP").textContent = (p * 100).toFixed(2) + "%";
+        $("statTheory").textContent = (th * 100).toFixed(2) + "%";
+        $("statAmp").textContent = L.markedAmp.toFixed(4);
+      }
+
+      function sampleFrom(probs) {
+        var r = Math.random(), acc = 0;
+        for (var i = 0; i < probs.length; i++) {
+          acc += probs[i];
+          if (r < acc) { return i; }
+        }
+        return probs.length - 1;
+      }
+
+      function runVariant(drop, label, logHtml, bad) {
+        var r = runCircuit(state.n, state.marked, drop);
+        state.last = {
+          probs: r.probs, amps: r.amps, markedAmp: r.markedAmp,
+          label: label, bad: bad,
+          note: ""
+        };
+        $("runLog").innerHTML = logHtml;
+        $("measureOut").textContent = "";
+        $("tallyLine").textContent = "";
+        renderRun();
+      }
+
+      $("opChips").addEventListener("click", function (ev) {
+        var t = ev.target.closest("[data-op]");
+        if (t) { setOp(parseInt(t.getAttribute("data-op"), 10)); }
+      });
+
+      $("nChips").addEventListener("click", function (ev) {
+        var t = ev.target.closest("[data-n]");
+        if (t) { setN(parseInt(t.getAttribute("data-n"), 10)); }
+      });
+
+      $("markedSlider").addEventListener("input", function () {
+        state.marked = parseInt($("markedSlider").value, 10);
+        state.last = null;
+        $("runLog").textContent = "";
+        $("measureOut").textContent = "";
+        $("tallyLine").textContent = "";
+        renderRun();
+      });
+
+      $("btnRunLib").addEventListener("click", function () {
+        runVariant(null, "Library diffusion",
+          "Ran the <b>library diffusion</b> — the same 5 lines for any register size. " +
+          "P(marked) = <b>" + (theoryP(state.n) * 100).toFixed(2) + "%</b>, exactly the theory value sin²(3θ).",
+          false);
+      });
+
+      $("btnRunHand").addEventListener("click", function () {
+        runVariant(null, "Hand-rolled diffusion",
+          "Ran the <b>hand-rolled diffusion</b> — " + (4 * state.n + 1) + " lines written out gate by gate. " +
+          "Same circuit, same answer: P(marked) = <b>" + (theoryP(state.n) * 100).toFixed(2) + "%</b>. " +
+          "The extra lines bought nothing — they are just more places for a mistake to hide.",
+          false);
+      });
+
+      $("btnBreak1").addEventListener("click", function () {
+        var n = state.n, th = theoryP(n);
+        var pBroken = runCircuit(n, state.marked, { layer: 1, q: 0 }).probs[state.marked];
+        runVariant({ layer: 1, q: 0 }, "Broken diffusion — one X dropped (first layer)",
+          "Dropped one X from the <b>first X layer</b> of the hand-rolled diffusion. " +
+          "The reflection is about the wrong axis now: P(marked) falls from <b>" + (th * 100).toFixed(2) + "%</b> " +
+          "to <b>" + (pBroken * 100).toFixed(2) + "%</b>. " +
+          "For 2 qubits it is 100% → 0%: the state lands on |00⟩ instead of the marked item. " +
+          "The library version cannot drop a gate — it is written once and tested.",
+          true);
+      });
+
+      $("btnBreak2").addEventListener("click", function () {
+        var th = theoryP(state.n);
+        runVariant({ layer: 2, q: 0 }, "Broken diffusion — one X dropped (second layer)",
+          "Dropped one X from the <b>second X layer</b> — and nothing changed: P(marked) is still <b>" +
+          (th * 100).toFixed(2) + "%</b>. The missing gate only changed the <b>phases</b> of the final state, " +
+          "and a measurement cannot see a phase. Not every missing gate breaks a circuit — the ones that matter " +
+          "are the ones before the interference happens.",
+          false);
+      });
+
+      $("btnResetRun").addEventListener("click", function () {
+        state.last = null;
+        $("runLog").textContent = "";
+        $("measureOut").textContent = "";
+        $("tallyLine").textContent = "";
+        renderRun();
+      });
+
+      $("btnMeasure1").addEventListener("click", function () {
+        if (!state.last) {
+          $("measureOut").textContent = "Run the diffusion first — there is no state to measure yet.";
+          return;
+        }
+        var v = sampleFrom(state.last.probs);
+        var ok = v === state.marked;
+        $("measureOut").innerHTML = "Measured <b>" + bitsOf(v, state.n) + "</b> — " +
+          (ok ? "<span class=\"ok\">the marked item ✓</span>" : "<span class=\"bad\">not the marked item</span> (marked is " + bitsOf(state.marked, state.n) + ")") +
+          ". One measurement is one sample; the probabilities only show up over many fresh copies.";
+      });
+
+      $("btnMeasure100").addEventListener("click", function () {
+        if (!state.last) {
+          $("tallyLine").textContent = "Run the diffusion first — there is no state to measure yet.";
+          return;
+        }
+        var hits = 0;
+        for (var i = 0; i < 100; i++) {
+          if (sampleFrom(state.last.probs) === state.marked) { hits += 1; }
+        }
+        var p = state.last.probs[state.marked];
+        $("tallyLine").innerHTML = "100 fresh copies: <b>" + hits + "</b> landed on the marked item <b>" +
+          bitsOf(state.marked, state.n) + "</b>. Expected share: <b>" + (p * 100).toFixed(1) + "%</b>.";
+      });
+
+      $("codeDiffusion").textContent =
+        "// Diffusion, written once as a library operation — any register size.\n" +
+        "operation Diffusion (qs : Qubit[]) : Unit is Adj {\n" +
+        "    ApplyToEachA(H, qs);\n" +
+        "    ApplyToEachA(X, qs);\n" +
+        "    Controlled Z(qs[0..Length(qs) - 2], qs[Length(qs) - 1]);\n" +
+        "    ApplyToEachA(X, qs);\n" +
+        "    ApplyToEachA(H, qs);\n" +
+        "}";
+      $("codeSearch").textContent =
+        "// The search, written once — the oracle is passed in as an argument.\n" +
+        "// Hand it the SAT oracle, the coloring oracle, or any other: the search\n" +
+        "// never changes, only the oracle does.\n" +
+        "operation GroverSearch (\n" +
+        "    rounds : Int,\n" +
+        "    oracle : (Qubit[] => Unit is Adj),\n" +
+        "    qs : Qubit[]\n" +
+        ") : Unit {\n" +
+        "    ApplyToEachA(H, qs);\n" +
+        "    for _ in 1..rounds {\n" +
+        "        oracle(qs);\n" +
+        "        Diffusion(qs);\n" +
+        "    }\n" +
+        "}";
+      $("scaleNote").innerHTML =
+        "The same five lines build diffusion for <b>2 qubits or 20</b> — and the same " +
+        "search runs any oracle you hand it. That is the whole point of a library: " +
+        "a program stops being a long list of gates and becomes a short list of named " +
+        "ideas, each one written once and tested. The docs for each operation also list " +
+        "what it <b>promises</b> — including whether it can be run backwards or under " +
+        "a control. Those two promises are the next lesson.";
+
+      setOp(0);
+      setN(2);
+    </script>
+  </body>
+</html>

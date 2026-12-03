@@ -1,0 +1,721 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>Grover Applied: Solving SAT Problems — Animation</title>
+    <style>
+      :root {
+        --bg: #f6f4ef;
+        --surface: #ffffff;
+        --ink: #1d2430;
+        --ink-soft: #5a6472;
+        --line: #e3ded2;
+        --accent: #2e6f8e;
+        --good: #3e7d4e;
+        --plain: #8a7a5f;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #14161a;
+          --surface: #1e2126;
+          --ink: #ece9e2;
+          --ink-soft: #a7aeb9;
+          --line: #33373f;
+          --accent: #6db3d8;
+          --good: #6fbf82;
+          --plain: #a89a7d;
+        }
+      }
+
+      * { box-sizing: border-box; }
+      html, body { margin: 0; padding: 0; }
+
+      body {
+        background: var(--bg);
+        color: var(--ink);
+        font-family: "Avenir Next", "Segoe UI", system-ui, -apple-system, sans-serif;
+        min-height: 100svh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 24px 16px;
+      }
+
+      .stage {
+        width: 100%;
+        max-width: 640px;
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        padding: 28px 26px 24px;
+        text-align: center;
+      }
+
+      .caption {
+        font-size: 15px;
+        font-weight: 600;
+        letter-spacing: 0.02em;
+        color: var(--ink-soft);
+        margin: 0 0 6px;
+      }
+      .caption .step { color: var(--accent); font-variant-numeric: tabular-nums; }
+      .sub {
+        font-size: 13.5px;
+        color: var(--ink-soft);
+        margin: 0 0 14px;
+        line-height: 1.55;
+      }
+      .sub b { color: var(--ink); }
+
+      .controls {
+        display: flex;
+        gap: 8px;
+        justify-content: center;
+        flex-wrap: wrap;
+        margin: 4px 0 16px;
+      }
+      .chip {
+        border: 1px solid var(--accent);
+        background: transparent;
+        color: var(--accent);
+        font: inherit;
+        font-size: 14px;
+        font-weight: 600;
+        border-radius: 999px;
+        padding: 7px 13px;
+        cursor: pointer;
+      }
+      .chip:hover { background: var(--accent); color: #fff; }
+      .chip.active { background: var(--accent); color: #fff; }
+      .chip.ghost {
+        border-color: var(--line);
+        color: var(--ink-soft);
+      }
+      .chip.ghost:hover { background: var(--line); color: var(--ink); }
+      .chip.go {
+        background: var(--accent);
+        color: #fff;
+      }
+      .chip.go:hover { opacity: 0.85; }
+      .chip:disabled {
+        opacity: 0.45;
+        cursor: default;
+      }
+      .chip:disabled:hover { background: transparent; color: var(--accent); }
+      .chip.go:disabled:hover { background: var(--accent); color: #fff; }
+
+      .formula {
+        font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+        font-size: clamp(12px, 3.4vw, 15px);
+        font-weight: 700;
+        line-height: 1.6;
+        margin: 0 0 6px;
+        word-break: break-word;
+      }
+      .formula-note {
+        font-size: 13.5px;
+        color: var(--ink-soft);
+        margin: 0 0 16px;
+        line-height: 1.55;
+      }
+      .formula-note b { color: var(--ink); }
+
+      table.truth {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 13.5px;
+        margin: 0 0 6px;
+        font-variant-numeric: tabular-nums;
+      }
+      table.truth th, table.truth td {
+        border: 1px solid var(--line);
+        padding: 6px 8px;
+        text-align: center;
+      }
+      table.truth th {
+        color: var(--ink-soft);
+        font-weight: 600;
+        background: var(--bg);
+      }
+      table.truth td.bits {
+        font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+        font-weight: 700;
+      }
+      table.truth tr.solution td { background: color-mix(in srgb, var(--accent) 12%, var(--surface)); }
+      table.truth tr.solution td.bits { color: var(--accent); }
+      table.truth td .yes { color: var(--good); font-weight: 700; }
+      table.truth td .no { color: var(--ink-soft); }
+      .table-note {
+        font-size: 12.5px;
+        color: var(--ink-soft);
+        margin: 0 0 16px;
+        line-height: 1.5;
+      }
+      .table-note b { color: var(--ink); }
+
+      .state {
+        font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+        font-size: clamp(12px, 3.4vw, 16px);
+        font-weight: 700;
+        line-height: 1.5;
+        margin: 12px 0 2px;
+        word-break: break-word;
+      }
+      .state-sub {
+        font-size: 13.5px;
+        color: var(--ink-soft);
+        margin: 0 0 16px;
+        line-height: 1.5;
+      }
+
+      .bars { text-align: left; }
+      .bar-row { margin-bottom: 10px; }
+      .bar-label {
+        display: flex;
+        justify-content: space-between;
+        font-size: 13px;
+        color: var(--ink-soft);
+        margin-bottom: 4px;
+        font-variant-numeric: tabular-nums;
+      }
+      .bar-label b { color: var(--ink); }
+      .bar-label .marked-tag { color: var(--accent); font-weight: 700; }
+      .bar-track {
+        height: 12px;
+        background: var(--line);
+        border-radius: 999px;
+        overflow: hidden;
+      }
+      .bar-fill {
+        height: 100%;
+        border-radius: 999px;
+        background: var(--plain);
+        transition: width 0.35s ease;
+      }
+      .bar-fill.marked { background: var(--accent); }
+      .bar-fill.good { background: var(--good); }
+
+      .stats {
+        display: flex;
+        gap: 10px;
+        justify-content: center;
+        flex-wrap: wrap;
+        margin: 14px 0 4px;
+      }
+      .stat {
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        padding: 8px 12px;
+        min-width: 110px;
+      }
+      .stat .num {
+        font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+        font-size: 18px;
+        font-weight: 700;
+        font-variant-numeric: tabular-nums;
+      }
+      .stat .lbl { font-size: 12px; color: var(--ink-soft); margin-top: 2px; }
+
+      .log {
+        font-size: 13.5px;
+        color: var(--ink-soft);
+        line-height: 1.55;
+        margin: 12px 0 0;
+        min-height: 40px;
+      }
+      .log b { color: var(--ink); }
+
+      .measure-out {
+        font-size: 13.5px;
+        color: var(--ink-soft);
+        line-height: 1.55;
+        margin: 10px 0 0;
+        min-height: 20px;
+      }
+      .measure-out b { color: var(--ink); }
+
+      .compare {
+        font-size: 13.5px;
+        color: var(--ink-soft);
+        line-height: 1.55;
+        margin: 14px 0 0;
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        padding: 10px 12px;
+        text-align: left;
+      }
+      .compare b { color: var(--ink); }
+
+      .divider {
+        border: none;
+        border-top: 1px solid var(--line);
+        margin: 20px 0 16px;
+      }
+      .code-title {
+        font-size: 15px;
+        font-weight: 600;
+        color: var(--ink-soft);
+        margin: 0 0 4px;
+      }
+      .code-sub {
+        font-size: 13.5px;
+        color: var(--ink-soft);
+        margin: 0 0 12px;
+        line-height: 1.55;
+      }
+      .code-sub b { color: var(--ink); }
+      pre {
+        text-align: left;
+        font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+        font-size: 12.5px;
+        line-height: 1.55;
+        background: var(--bg);
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        padding: 12px 14px;
+        margin: 0 0 10px;
+        overflow-x: auto;
+        white-space: pre;
+      }
+      pre.active { border-color: var(--accent); }
+      .scale-note {
+        font-size: 13.5px;
+        color: var(--ink-soft);
+        line-height: 1.55;
+        margin: 12px 0 0;
+      }
+      .scale-note b { color: var(--ink); }
+    </style>
+  </head>
+  <body>
+    <div class="stage">
+      <p class="caption">Grover applied — <span class="step">solving SAT problems</span></p>
+      <p class="sub">
+        A real constraint problem, turned into a Grover oracle. Pick a formula, watch its
+        truth table, then run Grover on it: the oracle marks exactly the assignments
+        that satisfy <b>every</b> clause, and one iteration finds them.
+      </p>
+
+      <div class="controls" id="formulaChips">
+        <button class="chip active" data-formula="A">Formula A · 2 variables, 1 solution</button>
+        <button class="chip" data-formula="B">Formula B · 3 variables, 2 solutions</button>
+      </div>
+
+      <p class="formula" id="formulaLine"></p>
+      <p class="formula-note" id="formulaNote"></p>
+
+      <div id="truthTable"></div>
+      <p class="table-note" id="tableNote"></p>
+
+      <p class="state" id="stateLine"></p>
+      <p class="state-sub" id="stateSub"></p>
+
+      <div class="bars" id="bars"></div>
+
+      <div class="stats">
+        <div class="stat"><div class="num" id="statStep">0 / 3</div><div class="lbl">circuit steps done</div></div>
+        <div class="stat"><div class="num" id="statAvg">—</div><div class="lbl">average amplitude</div></div>
+        <div class="stat"><div class="num" id="statProb">0.00%</div><div class="lbl">chance of a solution</div></div>
+      </div>
+
+      <div class="controls">
+        <button class="chip" id="btnSpread">1 · Spread — try everything at once</button>
+        <button class="chip" id="btnOracle" disabled>2 · Oracle — mark the solutions</button>
+        <button class="chip" id="btnDiff" disabled>3 · Diffusion — amplify</button>
+      </div>
+      <div class="controls">
+        <button class="chip go" id="btnRun">Run the whole iteration</button>
+        <button class="chip ghost" id="btnReset">Reset</button>
+      </div>
+      <p class="log" id="stepLog"></p>
+
+      <div class="controls">
+        <button class="chip" id="btnMeasure1" disabled>Measure once</button>
+        <button class="chip" id="btnMeasure100" disabled>Measure 100 fresh copies</button>
+      </div>
+      <p class="measure-out" id="measureOut"></p>
+
+      <p class="compare" id="compareLine"></p>
+
+      <hr class="divider" />
+      <p class="code-title">The same oracle as a program</p>
+      <p class="code-sub">
+        Each clause is checked with its own helper qubit, the answers are ANDed together
+        onto a target qubit, and the target — prepared in |−⟩ — turns the answer into a
+        sign flip by phase kickback. The checks are then run backwards so the helper
+        qubits return to |0⟩, ready for the next round.
+      </p>
+      <pre id="codeClause"></pre>
+      <pre id="codeOracle"></pre>
+      <pre id="codeSearch"></pre>
+      <p class="scale-note" id="scaleNote"></p>
+    </div>
+
+    <script>
+      "use strict";
+      var $ = function (id) { return document.getElementById(id); };
+
+      // ---- the two formulas ----
+      // bits[i] is x_i, index 0 = x0 (leftmost in the displayed bitstring).
+      var FORMULAS = {
+        A: {
+          n: 2,
+          display: "f(x₀, x₁) = (x₀ ∨ x₁) ∧ (¬x₀ ∨ x₁) ∧ (x₀ ∨ ¬x₁)",
+          clauses: [
+            { label: "x₀ ∨ x₁",   fn: function (b) { return b[0] || b[1]; } },
+            { label: "¬x₀ ∨ x₁",  fn: function (b) { return !b[0] || b[1]; } },
+            { label: "x₀ ∨ ¬x₁",  fn: function (b) { return b[0] || !b[1]; } }
+          ],
+          note: "Each clause knocks out one assignment: the first fails only at <b>00</b>, " +
+            "the second only at <b>10</b>, the third only at <b>01</b> — leaving exactly one " +
+            "survivor, <b>11</b>.",
+          clauseCode: "operation CheckOr (x0 : Qubit, x1 : Qubit, clause : Qubit) : Unit is Adj + Ctl {\n" +
+            "    // (x0 OR x1) is false only when both are 0.\n" +
+            "    X(x0); X(x1);                    // both 0 becomes both 1\n" +
+            "    Controlled X([x0, x1], clause);  // clause flips only then\n" +
+            "    X(x0); X(x1);                    // undo\n" +
+            "    X(clause);                       // clause = 1 when (x0 OR x1) is true\n" +
+            "}",
+          oracleCode: "operation SatOracleA (qs : Qubit[], target : Qubit) : Unit is Adj + Ctl {\n" +
+            "    // f = (x0 OR x1) AND (NOT x0 OR x1) AND (x0 OR NOT x1).\n" +
+            "    use clause = Qubit[3];\n" +
+            "    CheckOr(qs[0], qs[1], clause[0]);        // (x0 OR x1)\n" +
+            "    X(qs[0]);\n" +
+            "    CheckOr(qs[0], qs[1], clause[1]);        // (NOT x0 OR x1)\n" +
+            "    X(qs[0]);\n" +
+            "    X(qs[1]);\n" +
+            "    CheckOr(qs[0], qs[1], clause[2]);        // (x0 OR NOT x1)\n" +
+            "    X(qs[1]);\n" +
+            "    // All three clauses true -> flip the target.\n" +
+            "    Controlled X(clause, target);\n" +
+            "    // Uncompute: run the checks backwards.\n" +
+            "    X(qs[1]);\n" +
+            "    Adjoint CheckOr(qs[0], qs[1], clause[2]);\n" +
+            "    X(qs[1]); X(qs[0]);\n" +
+            "    Adjoint CheckOr(qs[0], qs[1], clause[1]);\n" +
+            "    X(qs[0]);\n" +
+            "    Adjoint CheckOr(qs[0], qs[1], clause[0]);\n" +
+            "}"
+        },
+        B: {
+          n: 3,
+          display: "f(x₀, x₁, x₂) = (x₀ ∨ x₁) ∧ (¬x₀ ∨ x₁) ∧ (x₀ ∨ x₂) ∧ (¬x₀ ∨ ¬x₂)",
+          clauses: [
+            { label: "x₀ ∨ x₁",   fn: function (b) { return b[0] || b[1]; } },
+            { label: "¬x₀ ∨ x₁",  fn: function (b) { return !b[0] || b[1]; } },
+            { label: "x₀ ∨ x₂",   fn: function (b) { return b[0] || b[2]; } },
+            { label: "¬x₀ ∨ ¬x₂", fn: function (b) { return !b[0] || !b[2]; } }
+          ],
+          note: "Four constraints, two survivors: only <b>011</b> and <b>110</b> satisfy every " +
+            "clause. Every other assignment breaks at least one — 000 and 001 fail the first, " +
+            "100 and 101 fail the second, 010 fails the third, 111 fails the fourth.",
+          clauseCode: "operation CheckOr (x0 : Qubit, x1 : Qubit, clause : Qubit) : Unit is Adj + Ctl {\n" +
+            "    // (x0 OR x1) is false only when both are 0.\n" +
+            "    X(x0); X(x1);                    // both 0 becomes both 1\n" +
+            "    Controlled X([x0, x1], clause);  // clause flips only then\n" +
+            "    X(x0); X(x1);                    // undo\n" +
+            "    X(clause);                       // clause = 1 when (x0 OR x1) is true\n" +
+            "}",
+          oracleCode: "operation SatOracleB (qs : Qubit[], target : Qubit) : Unit is Adj + Ctl {\n" +
+            "    // f = (x0 OR x1) AND (NOT x0 OR x1) AND (x0 OR x2) AND (NOT x0 OR NOT x2).\n" +
+            "    use clause = Qubit[4];\n" +
+            "    CheckOr(qs[0], qs[1], clause[0]);        // (x0 OR x1)\n" +
+            "    X(qs[0]);\n" +
+            "    CheckOr(qs[0], qs[1], clause[1]);        // (NOT x0 OR x1)\n" +
+            "    X(qs[0]);\n" +
+            "    CheckOr(qs[0], qs[2], clause[2]);        // (x0 OR x2)\n" +
+            "    X(qs[0]); X(qs[2]);\n" +
+            "    CheckOr(qs[0], qs[2], clause[3]);        // (NOT x0 OR NOT x2)\n" +
+            "    X(qs[2]); X(qs[0]);\n" +
+            "    // All four clauses true -> flip the target.\n" +
+            "    Controlled X(clause, target);\n" +
+            "    // Uncompute: run the checks backwards.\n" +
+            "    X(qs[2]); X(qs[0]);\n" +
+            "    Adjoint CheckOr(qs[0], qs[2], clause[3]);\n" +
+            "    X(qs[2]); X(qs[0]);\n" +
+            "    Adjoint CheckOr(qs[0], qs[2], clause[2]);\n" +
+            "    X(qs[0]);\n" +
+            "    Adjoint CheckOr(qs[0], qs[1], clause[1]);\n" +
+            "    X(qs[0]);\n" +
+            "    Adjoint CheckOr(qs[0], qs[1], clause[0]);\n" +
+            "}"
+        }
+      };
+
+      var key = "A";
+      var N = 4, M = 1;
+      var solutions = [3];   // indices of satisfying assignments
+      var amps = [1, 0, 0, 0];
+      var step = 0;          // 0 = start, 1 = after spread, 2 = after oracle, 3 = after diffusion
+
+      function fmt(x) {
+        return (x < 0 ? "−" : "") + Math.abs(x).toFixed(4);
+      }
+      function fmtSigned(x) {
+        return (x < 0 ? "− " : "+ ") + Math.abs(x).toFixed(4);
+      }
+      function pct(x) { return (x * 100).toFixed(x < 0.1 && x > 0 ? 2 : 1) + "%"; }
+      function bitsOf(i, n) {
+        var s = "";
+        for (var k = n - 1; k >= 0; k--) s += ((i >> k) & 1) ? "1" : "0";
+        return s;
+      }
+      function bitsArr(i, n) {
+        // bitsArr[0] = x0 (most significant), matching the displayed bitstring.
+        var arr = [];
+        for (var k = n - 1; k >= 0; k--) arr.push((i >> k) & 1);
+        return arr;
+      }
+      function isSolution(i) { return solutions.indexOf(i) !== -1; }
+
+      // ---- formula selection ----
+      function selectFormula(k) {
+        key = k;
+        var F = FORMULAS[k];
+        N = 1 << F.n;
+        solutions = [];
+        for (var i = 0; i < N; i++) {
+          var b = bitsArr(i, F.n);
+          var ok = true;
+          F.clauses.forEach(function (c) { if (!c.fn(b)) ok = false; });
+          if (ok) solutions.push(i);
+        }
+        M = solutions.length;
+        $("formulaLine").textContent = F.display;
+        $("formulaNote").innerHTML = F.note;
+        renderTruthTable();
+        renderCode();
+        renderCompare();
+        reset();
+      }
+
+      function renderTruthTable() {
+        var F = FORMULAS[key];
+        var html = "<table class=\"truth\"><thead><tr><th>assignment</th>";
+        F.clauses.forEach(function (c) { html += "<th>" + c.label + "</th>"; });
+        html += "<th>f</th><th></th></tr></thead><tbody>";
+        for (var i = 0; i < N; i++) {
+          var b = bitsArr(i, F.n);
+          var ok = true;
+          var cells = "";
+          F.clauses.forEach(function (c) {
+            var v = c.fn(b);
+            if (!v) ok = false;
+            cells += "<td>" + (v ? "<span class=\"yes\">✓</span>" : "<span class=\"no\">✗</span>") + "</td>";
+          });
+          html += "<tr" + (ok ? " class=\"solution\"" : "") + "><td class=\"bits\">" + bitsOf(i, F.n) +
+            "</td>" + cells + "<td>" + (ok ? "<span class=\"yes\">1</span>" : "<span class=\"no\">0</span>") +
+            "</td><td>" + (ok ? "solution" : "") + "</td></tr>";
+        }
+        html += "</tbody></table>";
+        $("truthTable").innerHTML = html;
+        var solNames = solutions.map(function (i) { return bitsOf(i, F.n); }).join(" and ");
+        $("tableNote").innerHTML = "<b>" + M + " solution" + (M === 1 ? "" : "s") + " out of " + N +
+          " assignments: " + solNames + ".</b> A classical search checks assignments one at a " +
+          "time; Grover's oracle marks the solutions in the mix instead.";
+      }
+
+      // ---- state rendering ----
+      function renderState() {
+        var terms = [];
+        for (var i = 0; i < N; i++) {
+          if (amps[i] === 0) continue;
+          terms.push((terms.length === 0 ? fmt(amps[i]) : fmtSigned(amps[i])) + " |" + bitsOf(i, FORMULAS[key].n) + "⟩");
+        }
+        $("stateLine").textContent = "|ψ⟩ = " + (terms.length ? terms.join(" ") : "0");
+        var pSol = 0;
+        solutions.forEach(function (i) { pSol += amps[i] * amps[i]; });
+        var solNames = solutions.map(function (i) { return bitsOf(i, FORMULAS[key].n); }).join(", ");
+        $("stateSub").textContent =
+          "Solutions " + solNames + " hold amplitude " + fmt(amps[solutions[0]]) +
+          " each; every other assignment holds " + fmt(amps[isSolution(0) ? 1 : 0]) +
+          ". Probabilities are the squares of the amplitudes.";
+        var barsHtml = "";
+        for (var i = 0; i < N; i++) {
+          var isM = isSolution(i);
+          barsHtml += "<div class=\"bar-row\"><div class=\"bar-label\"><span>|" + bitsOf(i, FORMULAS[key].n) + "⟩ amplitude" +
+            (isM ? " <span class=\"marked-tag\">· solution</span>" : "") + "</span><b>" + fmt(amps[i]) +
+            " &nbsp;·&nbsp; P = " + pct(amps[i] * amps[i]) + "</b></div>" +
+            "<div class=\"bar-track\"><div class=\"bar-fill" + (isM ? " marked" : "") +
+            "\" style=\"width: " + (Math.abs(amps[i]) * 100).toFixed(1) + "%\"></div></div></div>";
+        }
+        barsHtml += "<div class=\"bar-row\"><div class=\"bar-label\"><span>Chance of measuring a solution</span><b>" +
+          pct(pSol) + "</b></div><div class=\"bar-track\"><div class=\"bar-fill good\" style=\"width: " +
+          (pSol * 100).toFixed(2) + "%\"></div></div></div>";
+        $("bars").innerHTML = barsHtml;
+        $("statStep").textContent = step + " / 3";
+        var mu = amps.reduce(function (s, x) { return s + x; }, 0) / N;
+        $("statAvg").textContent = step >= 2 ? fmt(mu) : "—";
+        $("statProb").textContent = pct(pSol);
+        $("btnSpread").disabled = step !== 0;
+        $("btnOracle").disabled = step !== 1;
+        $("btnDiff").disabled = step !== 2;
+        $("btnRun").disabled = step === 3;
+        $("btnMeasure1").disabled = step === 0;
+        $("btnMeasure100").disabled = step === 0;
+        renderCode();
+      }
+
+      function renderCompare() {
+        var avg = N / 2;
+        $("compareLine").innerHTML =
+          "<b>Classical search:</b> " + avg + " checks on average, " + N + " in the worst case — " +
+          "one assignment at a time. <b>Grover:</b> 1 oracle call, and the answer is certain. " +
+          "The oracle did the checking for all " + N + " assignments at once, in superposition.";
+      }
+
+      function renderCode() {
+        var F = FORMULAS[key];
+        $("codeClause").textContent = F.clauseCode;
+        $("codeOracle").textContent = F.oracleCode;
+        var n = F.n;
+        var qs = "Qubit[" + n + "]";
+        var solNames = solutions.map(function (i) { return bitsOf(i, n); }).join(" or ");
+        $("codeSearch").textContent =
+          "operation SolveSat () : Result[] {\n" +
+          "    use qs = " + qs + ";\n" +
+          "    use target = Qubit();\n" +
+          "    X(target); H(target);   // target in |−⟩, ready for kickback\n" +
+          "    ApplyToEachA(H, qs);    // equal mix of all " + N + " assignments\n" +
+          "    SatOracle" + key + "(qs, target);  // flip the sign of " + solNames + " only\n" +
+          "    Diffuse(qs);            // inversion about the average (last lesson)\n" +
+          "    Reset(target);\n" +
+          "    return [M(qs[0])" + (n > 1 ? ", M(qs[1])" : "") + (n > 2 ? ", M(qs[2])" : "") + "];  // " + solNames + ", with certainty\n" +
+          "}";
+        $("codeClause").className = step === 2 ? "active" : "";
+        $("codeOracle").className = step === 2 ? "active" : "";
+        $("codeSearch").className = (step === 1 || step === 3) ? "active" : "";
+      }
+
+      // ---- steps ----
+      function reset() {
+        amps = [];
+        for (var i = 0; i < N; i++) amps.push(i === 0 ? 1 : 0);
+        step = 0;
+        $("measureOut").textContent = "";
+        $("stepLog").innerHTML =
+          "Start in |" + bitsOf(0, FORMULAS[key].n) + "⟩. Step 1 spreads the state over all " + N +
+          " assignments with a Hadamard on each qubit.";
+        renderState();
+      }
+
+      function doSpread() {
+        if (step !== 0) return;
+        var a = 1 / Math.sqrt(N);
+        amps = [];
+        for (var i = 0; i < N; i++) amps.push(a);
+        step = 1;
+        $("stepLog").innerHTML =
+          "<b>Spread out.</b> A Hadamard on each qubit turns the start state into an equal mix — " +
+          "every assignment holds amplitude " + fmt(a) + ", so each would measure with probability " +
+          pct(a * a) + ". Nothing is marked yet.";
+        renderState();
+      }
+
+      function doOracle() {
+        if (step !== 1) return;
+        solutions.forEach(function (i) { amps[i] = -amps[i]; });
+        step = 2;
+        var mu = amps.reduce(function (s, x) { return s + x; }, 0) / N;
+        var solNames = solutions.map(function (i) { return bitsOf(i, FORMULAS[key].n); }).join(" and ");
+        $("stepLog").innerHTML =
+          "<b>Oracle.</b> The oracle checked every clause for every assignment at once and flipped " +
+          "the sign of the solution" + (M === 1 ? "" : "s") + " only: " + solNames + " now hold" +
+          (M === 1 ? "s" : "") + " amplitude " + fmt(amps[solutions[0]]) + ". The probabilities did " +
+          "not change at all — a solution still measures " + pct(amps[solutions[0]] * amps[solutions[0]]) +
+          ". The average amplitude is now " + fmt(mu) + ", and the solutions sit below it, so " +
+          "diffusion will push them up.";
+        renderState();
+      }
+
+      function doDiffusion() {
+        if (step !== 2) return;
+        var mu = amps.reduce(function (s, x) { return s + x; }, 0) / N;
+        amps = amps.map(function (a) { return 2 * mu - a; });
+        step = 3;
+        var pSol = 0;
+        solutions.forEach(function (i) { pSol += amps[i] * amps[i]; });
+        var solNames = solutions.map(function (i) { return bitsOf(i, FORMULAS[key].n); }).join(" or ");
+        $("stepLog").innerHTML =
+          "<b>Diffusion.</b> Every amplitude reflected about the average " + fmt(mu) +
+          ": the non-solutions went to 0, and the solution" + (M === 1 ? "" : "s") +
+          " went to " + fmt(amps[solutions[0]]) + " each. The state is now exactly the solution" +
+          (M === 1 ? "" : "s") + " — measure it and you get " + solNames + " every single time (" +
+          pct(pSol) + "). One oracle call, where the classical average is " + (N / 2) + " checks.";
+        renderState();
+      }
+
+      function runAll() {
+        doSpread(); doOracle(); doDiffusion();
+      }
+
+      function measure(times) {
+        var probs = amps.map(function (a) { return a * a; });
+        var hits = 0, hitNames = {};
+        for (var i = 0; i < times; i++) {
+          var r = Math.random(), acc = 0, outcome = N - 1;
+          for (var j = 0; j < N; j++) {
+            acc += probs[j];
+            if (r < acc) { outcome = j; break; }
+          }
+          if (isSolution(outcome)) {
+            hits += 1;
+            var nm = bitsOf(outcome, FORMULAS[key].n);
+            hitNames[nm] = (hitNames[nm] || 0) + 1;
+          }
+        }
+        var pSol = 0;
+        solutions.forEach(function (i) { pSol += probs[i]; });
+        var solNames = solutions.map(function (i) { return bitsOf(i, FORMULAS[key].n); }).join(" or ");
+        if (times === 1) {
+          $("measureOut").innerHTML = hits === 1
+            ? "<b>Found a solution.</b> The measurement returned " +
+              Object.keys(hitNames)[0] + " (chance of any solution was " + pct(pSol) + ")."
+            : "<b>Not a solution.</b> The measurement returned a non-solution (chance of a " +
+              "solution was " + pct(pSol) + "). Prepare the state again and retry.";
+        } else {
+          var expected = step === 3 ? "all 100 — the state is exactly the solution" + (M === 1 ? "" : "s")
+            : "about " + (100 * pSol).toFixed(0) + " of 100";
+          $("measureOut").innerHTML =
+            "<b>" + hits + " of 100</b> fresh copies measured a solution (" + solNames + ") — " +
+            expected + ". " +
+            (step === 2
+              ? "Notice: right after the oracle the tally is still " + pct(pSol) + " — the sign flip is invisible to a measurement. Only diffusion turns it into an answer."
+              : step === 1
+              ? "Nothing is marked yet, so every assignment is equally likely."
+              : "One Grover iteration, one oracle call, a certain answer.");
+        }
+      }
+
+      // Formula picker
+      var chips = document.querySelectorAll("#formulaChips .chip");
+      chips.forEach(function (chip) {
+        chip.addEventListener("click", function () {
+          chips.forEach(function (c) { c.classList.remove("active"); });
+          chip.classList.add("active");
+          selectFormula(chip.getAttribute("data-formula"));
+        });
+      });
+
+      $("btnSpread").addEventListener("click", doSpread);
+      $("btnOracle").addEventListener("click", doOracle);
+      $("btnDiff").addEventListener("click", doDiffusion);
+      $("btnRun").addEventListener("click", runAll);
+      $("btnReset").addEventListener("click", reset);
+      $("btnMeasure1").addEventListener("click", function () { measure(1); });
+      $("btnMeasure100").addEventListener("click", function () { measure(100); });
+
+      var nVars = FORMULAS.A.n;
+      $("scaleNote").innerHTML =
+        "Same two blocks, scaled up: <b>10 variables → 1,024 assignments</b> — classical search " +
+        "averages 512 checks, Grover needs about <b>25 oracle calls</b>. <b>20 variables → " +
+        "about a million assignments</b> — classical averages 524,288, Grover about <b>804</b>. " +
+        "One catch: Grover needs to know how many solutions there are to pick the number of " +
+        "rounds. When the count is unknown, you need a different trick — that is the next lesson.";
+      selectFormula("A");
+    </script>
+  </body>
+</html>

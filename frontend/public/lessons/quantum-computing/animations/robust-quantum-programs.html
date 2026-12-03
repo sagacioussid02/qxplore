@@ -1,0 +1,788 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>Writing Robust Quantum Programs — Animation</title>
+    <style>
+      :root {
+        --bg: #f6f4ef;
+        --surface: #ffffff;
+        --ink: #1d2430;
+        --ink-soft: #5a6472;
+        --line: #e3ded2;
+        --accent: #2e6f8e;
+        --good: #3e7d4e;
+        --bad: #b3402e;
+        --plain: #8a7a5f;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #14161a;
+          --surface: #1e2126;
+          --ink: #ece9e2;
+          --ink-soft: #a7aeb9;
+          --line: #33373f;
+          --accent: #6db3d8;
+          --good: #6fbf82;
+          --bad: #e07a63;
+          --plain: #a89a7d;
+        }
+      }
+
+      * { box-sizing: border-box; }
+      html, body { margin: 0; padding: 0; }
+
+      body {
+        background: var(--bg);
+        color: var(--ink);
+        font-family: "Avenir Next", "Segoe UI", system-ui, -apple-system, sans-serif;
+        min-height: 100svh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 24px 16px;
+      }
+
+      .stage {
+        width: 100%;
+        max-width: 640px;
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        padding: 28px 26px 24px;
+        text-align: center;
+      }
+
+      .caption {
+        font-size: 15px;
+        font-weight: 600;
+        letter-spacing: 0.02em;
+        color: var(--ink-soft);
+        margin: 0 0 6px;
+      }
+      .caption .step { color: var(--accent); font-variant-numeric: tabular-nums; }
+      .sub {
+        font-size: 13.5px;
+        color: var(--ink-soft);
+        margin: 0 0 14px;
+        line-height: 1.55;
+      }
+      .sub b { color: var(--ink); }
+
+      .controls {
+        display: flex;
+        gap: 8px;
+        justify-content: center;
+        flex-wrap: wrap;
+        margin: 4px 0 16px;
+      }
+      .chip {
+        border: 1px solid var(--accent);
+        background: transparent;
+        color: var(--accent);
+        font: inherit;
+        font-size: 14px;
+        font-weight: 600;
+        border-radius: 999px;
+        padding: 7px 13px;
+        cursor: pointer;
+      }
+      .chip:hover { background: var(--accent); color: #fff; }
+      .chip.active { background: var(--accent); color: #fff; }
+      .chip.ghost {
+        border-color: var(--line);
+        color: var(--ink-soft);
+      }
+      .chip.ghost:hover { background: var(--line); color: var(--ink); }
+      .chip.go {
+        background: var(--accent);
+        color: #fff;
+      }
+      .chip.go:hover { opacity: 0.85; }
+      .chip.warn {
+        border-color: var(--bad);
+        color: var(--bad);
+      }
+      .chip.warn:hover { background: var(--bad); color: #fff; }
+      .chip:disabled {
+        opacity: 0.45;
+        cursor: default;
+      }
+      .chip:disabled:hover { background: transparent; color: var(--accent); }
+      .chip.go:disabled:hover { background: var(--accent); color: #fff; }
+      .chip.warn:disabled:hover { background: transparent; color: var(--bad); }
+
+      .wire {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        flex-wrap: wrap;
+        margin: 0 0 14px;
+        font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+      }
+      .wire .gate {
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 8px 12px;
+        font-size: 15px;
+        font-weight: 700;
+        color: var(--ink-soft);
+        background: var(--bg);
+        min-width: 44px;
+      }
+      .wire .gate.done {
+        border-color: var(--accent);
+        color: var(--accent);
+        background: var(--surface);
+      }
+      .wire .gate.next {
+        border-style: dashed;
+        border-color: var(--accent);
+        color: var(--accent);
+      }
+      .wire .gate.wrong {
+        border-color: var(--bad);
+        color: var(--bad);
+      }
+      .wire .arrow {
+        color: var(--ink-soft);
+        font-size: 15px;
+      }
+
+      .state {
+        font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+        font-size: clamp(12px, 3.4vw, 16px);
+        font-weight: 700;
+        line-height: 1.5;
+        margin: 12px 0 2px;
+        word-break: break-word;
+      }
+      .state-sub {
+        font-size: 13.5px;
+        color: var(--ink-soft);
+        margin: 0 0 16px;
+        line-height: 1.5;
+      }
+
+      .bars { text-align: left; }
+      .bar-row { margin-bottom: 10px; }
+      .bar-label {
+        display: flex;
+        justify-content: space-between;
+        font-size: 13px;
+        color: var(--ink-soft);
+        margin-bottom: 4px;
+        font-variant-numeric: tabular-nums;
+      }
+      .bar-label b { color: var(--ink); }
+      .bar-label .marked-tag { color: var(--accent); font-weight: 700; }
+      .bar-track {
+        height: 12px;
+        background: var(--line);
+        border-radius: 999px;
+        overflow: hidden;
+      }
+      .bar-fill {
+        height: 100%;
+        border-radius: 999px;
+        background: var(--plain);
+        transition: width 0.35s ease;
+      }
+      .bar-fill.marked { background: var(--accent); }
+      .bar-fill.good { background: var(--good); }
+      .bar-fill.bad { background: var(--bad); }
+
+      .stats {
+        display: flex;
+        gap: 10px;
+        justify-content: center;
+        flex-wrap: wrap;
+        margin: 14px 0 4px;
+      }
+      .stat {
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        padding: 8px 12px;
+        min-width: 110px;
+      }
+      .stat .num {
+        font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+        font-size: 18px;
+        font-weight: 700;
+        font-variant-numeric: tabular-nums;
+      }
+      .stat .lbl { font-size: 12px; color: var(--ink-soft); margin-top: 2px; }
+
+      .log {
+        font-size: 13.5px;
+        color: var(--ink-soft);
+        line-height: 1.55;
+        margin: 12px 0 0;
+        min-height: 40px;
+      }
+      .log b { color: var(--ink); }
+      .log .ok { color: var(--good); font-weight: 700; }
+      .log .bad { color: var(--bad); font-weight: 700; }
+
+      .divider {
+        border: none;
+        border-top: 1px solid var(--line);
+        margin: 20px 0 16px;
+      }
+      .code-title {
+        font-size: 15px;
+        font-weight: 600;
+        color: var(--ink-soft);
+        margin: 0 0 4px;
+      }
+      .code-sub {
+        font-size: 13.5px;
+        color: var(--ink-soft);
+        margin: 0 0 12px;
+        line-height: 1.55;
+      }
+      .code-sub b { color: var(--ink); }
+      pre {
+        text-align: left;
+        font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+        font-size: 12.5px;
+        line-height: 1.55;
+        background: var(--bg);
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        padding: 12px 14px;
+        margin: 0 0 10px;
+        overflow-x: auto;
+        white-space: pre;
+      }
+      .scale-note {
+        font-size: 13.5px;
+        color: var(--ink-soft);
+        line-height: 1.55;
+        margin: 12px 0 0;
+      }
+      .scale-note b { color: var(--ink); }
+
+      .picker-label {
+        font-size: 13.5px;
+        font-weight: 600;
+        color: var(--ink-soft);
+        margin: 0 0 4px;
+      }
+      .picker-label b { color: var(--ink); }
+
+      table.promises {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 13.5px;
+        line-height: 1.5;
+        text-align: left;
+        margin: 0 0 10px;
+      }
+      table.promises th,
+      table.promises td {
+        border: 1px solid var(--line);
+        padding: 8px 10px;
+        vertical-align: top;
+      }
+      table.promises th {
+        background: var(--bg);
+        color: var(--ink);
+        font-weight: 700;
+      }
+      table.promises td { color: var(--ink-soft); }
+      table.promises td b { color: var(--ink); }
+      table.promises .yes { color: var(--good); font-weight: 700; }
+      table.promises .no { color: var(--bad); font-weight: 700; }
+      table.promises td code {
+        font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+        color: var(--ink);
+      }
+    </style>
+  </head>
+  <body>
+    <div class="stage">
+      <p class="caption">Adjoints &amp; controls — <span class="step">the undo button</span></p>
+      <p class="sub">
+        Every gate has a reverse. An operation that promises <b>is Adj</b> can be run
+        backwards with one word — <b>Adjoint</b> — and one that promises
+        <b>is Ctl</b> can be run under a control. Build an operation, run it, then
+        undo it — the right way, and the wrong way — and watch what the order does.
+      </p>
+
+      <p class="code-title">Build an operation, then undo it</p>
+      <p class="code-sub">
+        Pick a short operation and run it on a qubit that starts in |0⟩. The undo
+        is the adjoints of the gates in <b>reverse order</b> — the last gate applied
+        is the first one undone. Try undoing it in the <b>forward order</b> instead
+        and see whether you get back to |0⟩.
+      </p>
+      <div class="controls" id="presetChips">
+        <button class="chip active" data-preset="0">H – S – X (worked example)</button>
+        <button class="chip" data-preset="1">H – T</button>
+        <button class="chip" data-preset="2">H – S</button>
+        <button class="chip" data-preset="3">X – S</button>
+      </div>
+      <div class="wire" id="wire"></div>
+      <p class="state" id="stateLine"></p>
+      <p class="state-sub" id="stateSub"></p>
+      <div class="bars" id="bars"></div>
+      <div class="controls">
+        <button class="chip go" id="btnApply">Apply next gate</button>
+        <button class="chip" id="btnUndo">Undo one step (adjoint, reverse order)</button>
+      </div>
+      <div class="controls">
+        <button class="chip warn" id="btnWrong">Undo it the wrong way (forward order)</button>
+        <button class="chip ghost" id="btnResetA">Reset</button>
+      </div>
+      <p class="log" id="logA"></p>
+
+      <hr class="divider" />
+      <p class="code-title">Run it under a control</p>
+      <p class="code-sub">
+        The second promise: <b>is Ctl</b>. A controlled operation runs only where the
+        control qubit is 1. Pick a control state, a target state, and an operation —
+        then run the controlled version and read the two-qubit state.
+      </p>
+      <p class="picker-label">Control qubit: <b id="ctrlLabel"></b></p>
+      <div class="controls" id="ctrlChips">
+        <button class="chip active" data-ctrl="0">|0⟩</button>
+        <button class="chip" data-ctrl="1">|1⟩</button>
+        <button class="chip" data-ctrl="2">|+⟩</button>
+      </div>
+      <p class="picker-label">Target qubit: <b id="tgtLabel"></b></p>
+      <div class="controls" id="tgtChips">
+        <button class="chip active" data-tgt="0">|0⟩</button>
+        <button class="chip" data-tgt="1">|1⟩</button>
+        <button class="chip" data-tgt="2">|+⟩</button>
+      </div>
+      <p class="picker-label">Operation to control: <b id="opLabel"></b></p>
+      <div class="controls" id="opChips">
+        <button class="chip active" data-op="X">X</button>
+        <button class="chip" data-op="H">H</button>
+        <button class="chip" data-op="S">S</button>
+        <button class="chip" data-op="Z">Z</button>
+      </div>
+      <div class="controls">
+        <button class="chip go" id="btnRunCtl">Run Controlled</button>
+        <button class="chip" id="btnBell">Make a Bell pair (control |+⟩, X, target |0⟩)</button>
+        <button class="chip ghost" id="btnResetB">Reset</button>
+      </div>
+      <p class="state" id="stateLineB"></p>
+      <p class="state-sub" id="stateSubB"></p>
+      <div class="bars" id="barsB"></div>
+      <p class="log" id="logB"></p>
+
+      <hr class="divider" />
+      <p class="code-title">The promises — is Adj + is Ctl</p>
+      <p class="code-sub">
+        The docs for an operation list what it <b>promises</b>. Two promises decide
+        whether the operation can be used the way real algorithms need: run
+        backwards, and run under a control. Not every operation can make them.
+      </p>
+      <table class="promises">
+        <tr><th>Operation</th><th>Can run backwards? (is Adj)</th><th>Can run under a control? (is Ctl)</th><th>Why</th></tr>
+        <tr><td><code>H, X, Z</code></td><td class="yes">Yes</td><td class="yes">Yes</td><td>Each is its own reverse — apply it twice and you are back where you started.</td></tr>
+        <tr><td><code>S, T</code></td><td class="yes">Yes</td><td class="yes">Yes</td><td>The reverse is <b>S†</b> / <b>T†</b> — the same size of turn, the other way.</td></tr>
+        <tr><td><code>Controlled X</code> (CNOT)</td><td class="yes">Yes</td><td class="yes">Yes</td><td>Its own reverse — and it can itself be controlled, with two controls.</td></tr>
+        <tr><td><code>Diffusion</code>, Grover oracle</td><td class="yes">Yes</td><td class="yes">Yes</td><td>Built from gates that are all their own reverse, so the whole block is too.</td></tr>
+        <tr><td><code>Measure</code> (M)</td><td class="no">No</td><td class="no">No</td><td>Measuring collapses the mix — there is no way to un-measure, and no controlled way to measure.</td></tr>
+        <tr><td><code>Reset</code></td><td class="no">No</td><td class="no">No</td><td>Reset throws the old state away — the information is gone, so it cannot be reversed.</td></tr>
+      </table>
+      <p class="scale-note">
+        <b>Adjoint</b> and <b>Controlled</b> are called <b>functors</b>: they take an
+        operation and return a new operation — the way ApplyToEachA took an operation
+        in the last lesson. The promises are written in the signature:
+        <b>is Adj + Ctl</b> means “this operation can be run backwards and under a
+        control, and the language will build both versions for you.”
+      </p>
+
+      <hr class="divider" />
+      <p class="code-title">The same ideas as a program</p>
+      <p class="code-sub">
+        The worked example, written once as an operation that promises both — then
+        run, undone, and controlled. And the uncompute pattern the SAT and coloring
+        oracles use to clean up their helper qubits.
+      </p>
+      <pre id="codeRotate"></pre>
+      <pre id="codeUncompute"></pre>
+      <p class="scale-note" id="scaleNote"></p>
+    </div>
+
+    <script>
+      "use strict";
+      var $ = function (id) { return document.getElementById(id); };
+
+      // ---- Complex arithmetic (a complex number is [re, im]) ----
+      function C(re, im) { return [re, im || 0]; }
+      function cadd(a, b) { return [a[0] + b[0], a[1] + b[1]]; }
+      function cmul(a, b) { return [a[0] * b[0] - a[1] * b[1], a[0] * b[1] + a[1] * b[0]]; }
+      function cneg(a) { return [-a[0], -a[1]]; }
+      function cprob(a) { return a[0] * a[0] + a[1] * a[1]; }
+      function fmt(a) {
+        var r = a[0], i = a[1];
+        function f(x) {
+          if (Math.abs(x) < 1e-9) { return "0"; }
+          return (Math.abs(x - Math.round(x)) < 1e-9 ? String(Math.round(x)) : x.toFixed(4));
+        }
+        if (Math.abs(i) < 1e-9) { return f(r); }
+        if (Math.abs(r) < 1e-9) { return f(i) + "i"; }
+        return f(r) + (i >= 0 ? "+" : "") + f(i) + "i";
+      }
+      function approx(a, b) { return Math.abs(a - b) < 1e-6; }
+
+      var SQ2 = 1 / Math.SQRT2;
+      // Gates as 2x2 matrices. Each gate carries its adjoint's name and matrix.
+      var GATES = {
+        H: {
+          label: "H", adjLabel: "H",
+          m: [[C(SQ2), C(SQ2)], [C(SQ2), C(-SQ2)]],
+          adj: [[C(SQ2), C(SQ2)], [C(SQ2), C(-SQ2)]],
+          note: "H is its own adjoint — H† = H."
+        },
+        X: {
+          label: "X", adjLabel: "X",
+          m: [[C(0), C(1)], [C(1), C(0)]],
+          adj: [[C(0), C(1)], [C(1), C(0)]],
+          note: "X is its own adjoint — X† = X."
+        },
+        Z: {
+          label: "Z", adjLabel: "Z",
+          m: [[C(1), C(0)], [C(0), C(-1)]],
+          adj: [[C(1), C(0)], [C(0), C(-1)]],
+          note: "Z is its own adjoint — Z† = Z."
+        },
+        S: {
+          label: "S", adjLabel: "S†",
+          m: [[C(1), C(0)], [C(0), C(0, 1)]],
+          adj: [[C(1), C(0)], [C(0), C(0, -1)]],
+          note: "The adjoint of S is S† — a quarter-turn the other way (S†|1⟩ = −i|1⟩)."
+        },
+        T: {
+          label: "T", adjLabel: "T†",
+          m: [[C(1), C(0)], [C(0), C(Math.cos(Math.PI / 4), Math.sin(Math.PI / 4))]],
+          adj: [[C(1), C(0)], [C(0), C(Math.cos(Math.PI / 4), -Math.sin(Math.PI / 4))]],
+          note: "The adjoint of T is T† — an eighth-turn the other way."
+        }
+      };
+
+      function applyGate(M, st) {
+        return [
+          cadd(cmul(M[0][0], st[0]), cmul(M[0][1], st[1])),
+          cadd(cmul(M[1][0], st[0]), cmul(M[1][1], st[1]))
+        ];
+      }
+
+      function stateName(st) {
+        var a0 = st[0], a1 = st[1];
+        if (approx(cprob(a0), 1)) { return "|0⟩"; }
+        if (approx(cprob(a1), 1)) { return "|1⟩"; }
+        if (approx(a0[0], SQ2) && approx(a0[1], 0) && approx(a1[0], SQ2) && approx(a1[1], 0)) { return "|+⟩"; }
+        if (approx(a0[0], SQ2) && approx(a0[1], 0) && approx(a1[0], -SQ2) && approx(a1[1], 0)) { return "|−⟩"; }
+        if (approx(a0[0], SQ2) && approx(a0[1], 0) && approx(a1[0], 0) && approx(a1[1], SQ2)) { return "|+i⟩"; }
+        if (approx(a0[0], SQ2) && approx(a0[1], 0) && approx(a1[0], 0) && approx(a1[1], -SQ2)) { return "|−i⟩"; }
+        return null;
+      }
+
+      // ---- Section A: build an operation, then undo it ----
+      var PRESETS = [
+        { name: "H – S – X (worked example)", gates: ["H", "S", "X"] },
+        { name: "H – T", gates: ["H", "T"] },
+        { name: "H – S", gates: ["H", "S"] },
+        { name: "X – S", gates: ["X", "S"] }
+      ];
+
+      var A = {
+        preset: 0,
+        gates: PRESETS[0].gates.slice(),
+        applied: 0,          // how many gates of the operation have run
+        wrong: 0,            // how many wrong-order adjoints have run (0 = not in wrong mode)
+        st: [C(1), C(0)]
+      };
+
+      function resetA() {
+        A.applied = 0;
+        A.wrong = 0;
+        A.st = [C(1), C(0)];
+        $("logA").innerHTML = "Start in |0⟩. Press “Apply next gate” to run the operation one gate at a time.";
+        renderA();
+      }
+
+      function setPreset(i) {
+        A.preset = i;
+        A.gates = PRESETS[i].gates.slice();
+        var chips = $("presetChips").querySelectorAll(".chip");
+        for (var c = 0; c < chips.length; c++) {
+          chips[c].classList.toggle("active", parseInt(chips[c].getAttribute("data-preset"), 10) === i);
+        }
+        resetA();
+      }
+
+      function renderA() {
+        var g = A.gates;
+        var html = "";
+        for (var i = 0; i < g.length; i++) {
+          var cls = "gate";
+          if (A.wrong > 0) {
+            // Wrong-order mode: the wire shows the adjoints, in forward order.
+            if (i < A.wrong) { cls += " wrong"; }
+            html += '<span class="' + cls + '">' + GATES[g[i]].adjLabel + "</span>";
+          } else {
+            if (i < A.applied) { cls += " done"; }
+            else if (i === A.applied) { cls += " next"; }
+            html += '<span class="' + cls + '">' + GATES[g[i]].label + "</span>";
+          }
+          if (i < g.length - 1) { html += '<span class="arrow">→</span>'; }
+        }
+        $("wire").innerHTML = html;
+        var name = stateName(A.st);
+        $("stateLine").textContent =
+          "|ψ⟩ = (" + fmt(A.st[0]) + ")|0⟩ + (" + fmt(A.st[1]) + ")|1⟩" +
+          (name ? "  —  " + name : "");
+        $("stateSub").textContent =
+          (A.wrong > 0
+            ? "Undoing in the forward order: " + A.wrong + " of " + g.length + " adjoints applied — H first, then S†, then X."
+            : A.applied === 0
+              ? "No gates applied yet — the qubit is still |0⟩."
+              : A.applied + " of " + g.length + " gates applied.");
+        var p0 = cprob(A.st[0]), p1 = cprob(A.st[1]);
+        $("bars").innerHTML =
+          '<div class="bar-row"><div class="bar-label"><span>P(0)</span><span><b>' + (p0 * 100).toFixed(2) + "%</b></span></div>" +
+          '<div class="bar-track"><div class="bar-fill marked" style="width:' + (p0 * 100).toFixed(1) + '%"></div></div></div>' +
+          '<div class="bar-row"><div class="bar-label"><span>P(1)</span><span><b>' + (p1 * 100).toFixed(2) + "%</b></span></div>" +
+          '<div class="bar-track"><div class="bar-fill" style="width:' + (p1 * 100).toFixed(1) + '%"></div></div></div>';
+        $("btnApply").disabled = A.applied >= g.length || A.wrong > 0;
+        $("btnUndo").disabled = A.applied === 0 || A.wrong > 0;
+        $("btnWrong").disabled = A.applied < g.length || A.wrong > 0;
+      }
+
+      $("presetChips").addEventListener("click", function (ev) {
+        var t = ev.target.closest("[data-preset]");
+        if (t) { setPreset(parseInt(t.getAttribute("data-preset"), 10)); }
+      });
+
+      $("btnApply").addEventListener("click", function () {
+        var g = A.gates[A.applied];
+        A.st = applyGate(GATES[g].m, A.st);
+        A.applied += 1;
+        var name = stateName(A.st);
+        $("logA").innerHTML = "Applied <b>" + g + "</b>" + (GATES[g].note ? " — " + GATES[g].note : "") +
+          (name ? " The state is now <b>" + name + "</b>." : "");
+        if (A.applied === A.gates.length) {
+          $("logA").innerHTML += " The operation has run. Now undo it — or undo it the wrong way and compare.";
+        }
+        renderA();
+      });
+
+      $("btnUndo").addEventListener("click", function () {
+        // Adjoint of the last gate applied, in reverse order.
+        var idx = A.applied - 1;
+        var g = A.gates[idx];
+        A.st = applyGate(GATES[g].adj, A.st);
+        A.applied -= 1;
+        var back = A.applied === 0;
+        $("logA").innerHTML = "Undid <b>" + g + "</b> with its adjoint <b>" + GATES[g].adjLabel + "</b>" +
+          (GATES[g].adjLabel === g ? " (it is its own reverse)" : " — the reverse turn") +
+          (back
+            ? ". <span class=\"ok\">Back to |0⟩ exactly — the operation is undone.</span>"
+            : ". " + (A.applied) + " gate(s) still to undo.");
+        renderA();
+      });
+
+      $("btnWrong").addEventListener("click", function () {
+        // Adjoints in FORWARD order, one per click: H†, then S†, then X†.
+        var idx = A.wrong;
+        var g = A.gates[idx];
+        A.st = applyGate(GATES[g].adj, A.st);
+        A.wrong += 1;
+        if (A.wrong < A.gates.length) {
+          $("logA").innerHTML = "Wrong order, step " + A.wrong + ": applied <b>" + GATES[g].adjLabel + "</b> — " +
+            "the adjoint of the <b>first</b> gate, not the last. The state is drifting, not returning.";
+        } else {
+          var p0 = cprob(A.st[0]);
+          $("logA").innerHTML = "Wrong order, finished: all three adjoints applied — but in the <b>forward</b> order, " +
+            "so the gates did not cancel. P(0) is <b>" + (p0 * 100).toFixed(0) + "%</b>, not 100%: " +
+            "<span class=\"bad\">the operation is not undone.</span> The order is the whole trick — " +
+            "the last gate applied must be the first one undone.";
+        }
+        renderA();
+      });
+
+      $("btnResetA").addEventListener("click", resetA);
+
+      // ---- Section B: run it under a control ----
+      // Two-qubit state, index |c t> with the control as the high bit.
+      var B = {
+        ctrl: 0,   // 0 -> |0>, 1 -> |1>, 2 -> |+>
+        tgt: 0,    // 0 -> |0>, 1 -> |1>, 2 -> |+>
+        op: "X",
+        ran: false,
+        st: null   // [a00, a01, a10, a11] as complex numbers
+      };
+      var STATE_NAMES = ["|0⟩", "|1⟩", "|+⟩"];
+
+      function applySingle2(st, M, q) {
+        var out = st.slice();
+        for (var i = 0; i < 4; i++) {
+          if (((i >> q) & 1) === 0) {
+            var j = i | (1 << q);
+            var a = st[i], b = st[j];
+            out[i] = cadd(cmul(M[0][0], a), cmul(M[0][1], b));
+            out[j] = cadd(cmul(M[1][0], a), cmul(M[1][1], b));
+          }
+        }
+        return out;
+      }
+      function applyControlled2(st, M) {
+        // Control is qubit 1 (the high bit); apply M to the target (qubit 0)
+        // only where the control is 1, i.e. on |10> and |11>.
+        var out = st.slice();
+        var a = st[2], b = st[3];
+        out[2] = cadd(cmul(M[0][0], a), cmul(M[0][1], b));
+        out[3] = cadd(cmul(M[1][0], a), cmul(M[1][1], b));
+        return out;
+      }
+      function prepState(which) {
+        // Single-qubit state for the control (qubit 1) or target (qubit 0).
+        if (which === 0) { return [C(1), C(0)]; }
+        if (which === 1) { return [C(0), C(1)]; }
+        return [C(SQ2), C(SQ2)];
+      }
+
+      function runControlled() {
+        var cs = prepState(B.ctrl), ts = prepState(B.tgt);
+        // Start |c>|t>: index c*2 + t.
+        var st = [C(0), C(0), C(0), C(0)];
+        for (var c = 0; c < 2; c++) {
+          for (var t = 0; t < 2; t++) {
+            st[c * 2 + t] = cmul(cs[c], ts[t]);
+          }
+        }
+        B.st = applyControlled2(st, GATES[B.op].m);
+        B.ran = true;
+        renderB();
+      }
+
+      function renderB() {
+        $("ctrlLabel").textContent = STATE_NAMES[B.ctrl];
+        $("tgtLabel").textContent = STATE_NAMES[B.tgt];
+        $("opLabel").textContent = B.op;
+        var chips;
+        chips = $("ctrlChips").querySelectorAll(".chip");
+        for (var i = 0; i < chips.length; i++) {
+          chips[i].classList.toggle("active", parseInt(chips[i].getAttribute("data-ctrl"), 10) === B.ctrl);
+        }
+        chips = $("tgtChips").querySelectorAll(".chip");
+        for (var j = 0; j < chips.length; j++) {
+          chips[j].classList.toggle("active", parseInt(chips[j].getAttribute("data-tgt"), 10) === B.tgt);
+        }
+        chips = $("opChips").querySelectorAll(".chip");
+        for (var k = 0; k < chips.length; k++) {
+          chips[k].classList.toggle("active", chips[k].getAttribute("data-op") === B.op);
+        }
+        if (!B.ran || !B.st) {
+          $("stateLineB").textContent = "No run yet — press “Run Controlled”.";
+          $("stateSubB").textContent = "Control " + STATE_NAMES[B.ctrl] + ", target " + STATE_NAMES[B.tgt] +
+            ", operation " + B.op + ".";
+          $("barsB").innerHTML = "";
+          return;
+        }
+        var labs = ["|00⟩", "|01⟩", "|10⟩", "|11⟩"];
+        var html = "";
+        for (var i = 0; i < 4; i++) {
+          var p = cprob(B.st[i]);
+          html += '<div class="bar-row"><div class="bar-label"><span>' + labs[i] +
+            ' &nbsp;·&nbsp; amplitude ' + fmt(B.st[i]) + '</span><span><b>' + (p * 100).toFixed(1) + "%</b></span></div>" +
+            '<div class="bar-track"><div class="bar-fill' + (p > 0.49 ? " marked" : "") +
+            '" style="width:' + (p * 100).toFixed(1) + '%"></div></div></div>';
+        }
+        $("barsB").innerHTML = html;
+        // Product test from the entanglement lesson: a00*a11 vs a01*a10.
+        var lhs = cmul(B.st[0], B.st[3]);
+        var rhs = cmul(B.st[1], B.st[2]);
+        var diff = Math.hypot(lhs[0] - rhs[0], lhs[1] - rhs[1]);
+        var entangled = diff > 1e-6;
+        var isBell = B.ctrl === 2 && B.op === "X" && B.tgt === 0;
+        $("stateLineB").textContent =
+          "Controlled " + B.op + " — control " + STATE_NAMES[B.ctrl] + ", target " + STATE_NAMES[B.tgt] + ":";
+        $("stateSubB").textContent =
+          "Product test: a₀₀·a₁₁ = " + fmt(lhs) + ", a₀₁·a₁₀ = " + fmt(rhs) +
+          (entangled
+            ? " — they differ, so the pair is entangled: the target has no state of its own."
+            : " — they agree, so the pair splits into two separate states.");
+        if (B.ctrl === 0) {
+          $("logB").innerHTML = "The control is <b>|0⟩</b>, so the operation never ran — the target is exactly as it was. " +
+            "A controlled operation does nothing where the control is 0.";
+        } else if (B.ctrl === 1) {
+          $("logB").innerHTML = "The control is <b>|1⟩</b>, so the operation ran on the target in full — " +
+            "exactly as if you had applied <b>" + B.op + "</b> to the target on its own.";
+        } else {
+          $("logB").innerHTML = "The control is <b>|+⟩</b>, so the operation ran <b>in superposition</b> — " +
+            "on the branch where the control is 1, and not on the branch where it is 0. " +
+            (entangled
+              ? (isBell
+                ? "<span class=\"ok\">This is Φ⁺ = (|00⟩ + |11⟩)/√2 — the Bell state from the entanglement lesson, made by one controlled gate.</span>"
+                : "<span class=\"ok\">The two qubits are now entangled.</span>")
+              : "Here the result still splits into two separate states — the operation did not link them.");
+        }
+      }
+
+      $("ctrlChips").addEventListener("click", function (ev) {
+        var t = ev.target.closest("[data-ctrl]");
+        if (t) { B.ctrl = parseInt(t.getAttribute("data-ctrl"), 10); B.ran = false; B.st = null; $("logB").textContent = ""; renderB(); }
+      });
+      $("tgtChips").addEventListener("click", function (ev) {
+        var t = ev.target.closest("[data-tgt]");
+        if (t) { B.tgt = parseInt(t.getAttribute("data-tgt"), 10); B.ran = false; B.st = null; $("logB").textContent = ""; renderB(); }
+      });
+      $("opChips").addEventListener("click", function (ev) {
+        var t = ev.target.closest("[data-op]");
+        if (t) { B.op = t.getAttribute("data-op"); B.ran = false; B.st = null; $("logB").textContent = ""; renderB(); }
+      });
+      $("btnRunCtl").addEventListener("click", runControlled);
+      $("btnBell").addEventListener("click", function () {
+        B.ctrl = 2; B.tgt = 0; B.op = "X";
+        runControlled();
+      });
+      $("btnResetB").addEventListener("click", function () {
+        B.ran = false; B.st = null; $("logB").textContent = ""; renderB();
+      });
+
+      // ---- Code panels ----
+      $("codeRotate").textContent =
+        "// An operation that promises both: is Adj + Ctl\n" +
+        "operation Rotate (q : Qubit) : Unit is Adj + Ctl {\n" +
+        "    H(q);\n" +
+        "    S(q);\n" +
+        "    X(q);\n" +
+        "}\n" +
+        "\n" +
+        "// Run it, then undo it — the language builds the reverse for you.\n" +
+        "Rotate(q);\n" +
+        "Adjoint Rotate(q);               // back to |0> — no code to write\n" +
+        "\n" +
+        "// Run it only where the control is 1:\n" +
+        "Controlled Rotate([control], q);";
+      $("codeUncompute").textContent =
+        "// Uncompute: clean up helper qubits by running the computation backwards.\n" +
+        "// The SAT and coloring oracles compute into helpers, then undo it:\n" +
+        "CheckOr(controls, helper);   // compute the clause into the helper\n" +
+        "// ... use the helper to flip the phase ...\n" +
+        "Adjoint CheckOr(controls, helper);  // helper is back to |0>, ready to reuse";
+      $("scaleNote").innerHTML =
+        "Two promises carry the whole track from here. The oracles in the SAT and coloring " +
+        "lessons clean up with <b>Adjoint</b>, and a later lesson — phase estimation — runs " +
+        "an oracle under a control, which only works because the oracle promises " +
+        "<b>is Ctl</b>. The adjoint of a controlled operation is the controlled adjoint, " +
+        "so the two promises compose: <b>Adjoint (Controlled op)</b> is the same as " +
+        "<b>Controlled (Adjoint op)</b>.";
+
+      resetA();
+      renderB();
+    </script>
+  </body>
+</html>
