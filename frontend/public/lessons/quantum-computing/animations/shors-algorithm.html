@@ -1,0 +1,521 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>Shor's Algorithm — Animation</title>
+    <style>
+      :root {
+        --bg: #f6f4ef;
+        --surface: #ffffff;
+        --ink: #1d2430;
+        --ink-soft: #5a6472;
+        --line: #e3ded2;
+        --accent: #2e6f8e;
+        --good: #3e7d4e;
+        --bad: #b3402e;
+        --plain: #8a7a5f;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #14161a;
+          --surface: #1e2126;
+          --ink: #ece9e2;
+          --ink-soft: #a7aeb9;
+          --line: #33373f;
+          --accent: #6db3d8;
+          --good: #6fbf82;
+          --bad: #e07a63;
+          --plain: #a89a7d;
+        }
+      }
+
+      * { box-sizing: border-box; }
+      html, body { margin: 0; padding: 0; }
+
+      body {
+        background: var(--bg);
+        color: var(--ink);
+        font-family: "Avenir Next", "Segoe UI", system-ui, -apple-system, sans-serif;
+        min-height: 100svh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 24px 16px;
+      }
+
+      .stage {
+        width: 100%;
+        max-width: 640px;
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        padding: 28px 26px 24px;
+        text-align: center;
+      }
+
+      .caption {
+        font-size: 15px;
+        font-weight: 600;
+        letter-spacing: 0.02em;
+        color: var(--ink-soft);
+        margin: 0 0 6px;
+      }
+      .caption .step { color: var(--accent); font-variant-numeric: tabular-nums; }
+      .sub {
+        font-size: 13.5px;
+        color: var(--ink-soft);
+        margin: 0 0 14px;
+        line-height: 1.55;
+      }
+      .sub b { color: var(--ink); }
+
+      .controls {
+        display: flex;
+        gap: 8px;
+        justify-content: center;
+        flex-wrap: wrap;
+        margin: 4px 0 16px;
+      }
+      .chip {
+        border: 1px solid var(--accent);
+        background: transparent;
+        color: var(--accent);
+        font: inherit;
+        font-size: 14px;
+        font-weight: 600;
+        border-radius: 999px;
+        padding: 7px 13px;
+        cursor: pointer;
+      }
+      .chip:hover { background: var(--accent); color: #fff; }
+      .chip.active { background: var(--accent); color: #fff; }
+      .chip.ghost {
+        border-color: var(--line);
+        color: var(--ink-soft);
+      }
+      .chip.ghost:hover { background: var(--line); color: var(--ink); }
+      .chip.go {
+        background: var(--accent);
+        color: #fff;
+      }
+      .chip.go:hover { opacity: 0.85; }
+      .chip:disabled {
+        opacity: 0.45;
+        cursor: default;
+      }
+      .chip:disabled:hover { background: transparent; color: var(--accent); }
+      .chip.go:disabled:hover { background: var(--accent); color: #fff; }
+
+      .state {
+        font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+        font-size: clamp(12px, 3.4vw, 15px);
+        font-weight: 700;
+        line-height: 1.5;
+        margin: 12px 0 2px;
+        word-break: break-word;
+      }
+      .state-sub {
+        font-size: 13.5px;
+        color: var(--ink-soft);
+        margin: 0 0 16px;
+        line-height: 1.5;
+      }
+
+      .log {
+        font-size: 13.5px;
+        color: var(--ink-soft);
+        line-height: 1.55;
+        margin: 12px 0 0;
+        min-height: 40px;
+        text-align: left;
+      }
+      .log b { color: var(--ink); }
+      .log .ok { color: var(--good); font-weight: 700; }
+      .log .bad { color: var(--bad); font-weight: 700; }
+
+      .divider {
+        border: none;
+        border-top: 1px solid var(--line);
+        margin: 20px 0 16px;
+      }
+      .code-title {
+        font-size: 15px;
+        font-weight: 600;
+        color: var(--ink-soft);
+        margin: 0 0 4px;
+      }
+      .code-sub {
+        font-size: 13.5px;
+        color: var(--ink-soft);
+        margin: 0 0 12px;
+        line-height: 1.55;
+      }
+      .code-sub b { color: var(--ink); }
+      .scale-note {
+        font-size: 13.5px;
+        color: var(--ink-soft);
+        line-height: 1.55;
+        margin: 12px 0 0;
+        text-align: left;
+      }
+      .scale-note b { color: var(--ink); }
+
+      .picker-label {
+        font-size: 13.5px;
+        font-weight: 600;
+        color: var(--ink-soft);
+        margin: 0 0 4px;
+      }
+      .picker-label b { color: var(--ink); }
+
+      table.scale {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 13.5px;
+        line-height: 1.5;
+        text-align: left;
+        margin: 0 0 10px;
+        font-variant-numeric: tabular-nums;
+      }
+      table.scale th,
+      table.scale td {
+        border: 1px solid var(--line);
+        padding: 8px 10px;
+        vertical-align: top;
+      }
+      table.scale th { color: var(--ink-soft); }
+      table.scale tr.hl td { background: var(--bg); font-weight: 700; }
+      table.scale td .tag-good { color: var(--good); font-weight: 700; }
+      table.scale td .tag-bad { color: var(--bad); font-weight: 700; }
+
+      .bars { text-align: left; }
+      .bar-row { margin-bottom: 10px; }
+      .bar-label {
+        display: flex;
+        justify-content: space-between;
+        font-size: 13px;
+        color: var(--ink-soft);
+        margin-bottom: 4px;
+        font-variant-numeric: tabular-nums;
+      }
+      .bar-label b { color: var(--ink); }
+      .bar-track {
+        height: 12px;
+        background: var(--line);
+        border-radius: 999px;
+        overflow: hidden;
+      }
+      .bar-fill {
+        height: 100%;
+        border-radius: 999px;
+        background: var(--plain);
+        transition: width 0.35s ease;
+      }
+      .bar-fill.good { background: var(--good); }
+      .bar-fill.bad { background: var(--bad); }
+    </style>
+  </head>
+  <body>
+    <div class="stage">
+      <p class="caption">Shor&rsquo;s algorithm &mdash; the factoring lab</p>
+      <p class="sub">
+        Pick a number <b>N</b> to factor and a starting value <b>a</b> that shares
+        no factor with it. Watch the powers <b>a<sup>x</sup> mod N</b> repeat,
+        let the quantum step find the period, and turn it into factors with
+        two greatest-common-divisor computations.
+      </p>
+
+      <p class="code-title">Step 1 &mdash; pick N and a</p>
+      <p class="code-sub">
+        Every <b>a</b> listed shares no factor with <b>N</b> &mdash; that is the
+        only rule for picking one. The default, <b>N = 15, a = 7</b>, is the
+        worked example from the lesson.
+      </p>
+      <p class="picker-label">Number to factor: <b id="nLabel"></b></p>
+      <div class="controls" id="nChips">
+        <button class="chip active" data-n="15">N = 15</button>
+        <button class="chip" data-n="21">N = 21</button>
+        <button class="chip" data-n="35">N = 35</button>
+      </div>
+      <p class="picker-label">Starting value: <b id="aLabel"></b></p>
+      <div class="controls" id="aChips"></div>
+
+      <hr class="divider" />
+      <p class="code-title">Step 2 &mdash; the powers repeat: find the period</p>
+      <p class="code-sub">
+        The powers <b>a<sup>x</sup> mod N</b> are periodic: after <b>r</b> steps
+        they return to 1 and the whole sequence repeats. This table is what a
+        <b>simulator</b> sees &mdash; it can print every power. A real machine
+        cannot list them; it finds <b>r</b> with phase estimation instead
+        (step 3).
+      </p>
+      <table class="scale" id="powersTable"></table>
+      <p class="state" id="periodLine"></p>
+      <p class="state-sub" id="periodSub"></p>
+
+      <hr class="divider" />
+      <p class="code-title">Step 3 &mdash; run period-finding, the quantum step</p>
+      <p class="code-sub">
+        Phase estimation on &ldquo;multiply by a mod N&rdquo; returns a fraction
+        <b>k / 256</b> that sits near <b>s / r</b> for some <b>s</b> &mdash; this
+        toy uses 8 counting qubits, so the denominator is 256. Continued
+        fractions turn the measured fraction back into <b>s / r&prime;</b>.
+        When <b>s</b> and <b>r</b> share no factor, <b>r&prime; = r</b> and the
+        period is found; otherwise you only learn a divisor of <b>r</b> and
+        run again.
+      </p>
+      <div class="controls">
+        <button class="chip go" id="btnRun1">Run period-finding once</button>
+        <button class="chip" id="btnRun10">Run 10 times</button>
+        <button class="chip ghost" id="btnResetRuns">Reset runs</button>
+      </div>
+      <div class="bars" id="tallyBars"></div>
+      <p class="log" id="runsLog"></p>
+
+      <hr class="divider" />
+      <p class="code-title">Step 4 &mdash; turn the period into factors</p>
+      <p class="code-sub">
+        Two checks, then two gcds. The period must be <b>even</b>, and
+        <b>a<sup>r/2</sup></b> must not be <b>&minus;1 mod N</b>. Then
+        <b>gcd(a<sup>r/2</sup> &minus; 1, N)</b> and
+        <b>gcd(a<sup>r/2</sup> + 1, N)</b> are the factors &mdash; because
+        a<sup>r</sup> &equiv; 1 means (a<sup>r/2</sup> &minus; 1)(a<sup>r/2</sup> + 1)
+        is a multiple of N, so N&rsquo;s prime factors split across the two brackets.
+      </p>
+      <div class="controls">
+        <button class="chip go" id="btnExtract">Extract the factors</button>
+        <button class="chip ghost" id="btnResetAll">Reset the lab</button>
+      </div>
+      <p class="log" id="extractLog"></p>
+
+      <hr class="divider" />
+      <p class="code-title">The honest reality check: what it would take to break RSA</p>
+      <p class="code-sub">
+        Rough, order-of-magnitude figures from the 2021 resource estimate
+        (Gidney &amp; Eker&aring;); the exact cost depends on the machine&rsquo;s
+        error rate and design. A 2025 update cuts RSA-2048 to under a million
+        physical qubits in under a week &mdash; the numbers keep falling as the
+        designs improve.
+      </p>
+      <table class="scale">
+        <tr><th>Key</th><th>Classical: number-field sieve</th><th>Shor&rsquo;s algorithm</th></tr>
+        <tr><td><b>RSA-1024</b></td><td>~2<sup>86</sup> operations &mdash; deprecated, within reach of well-funded attackers</td><td>Hours, a few million physical qubits (rough scaling)</td></tr>
+        <tr class="hl"><td><b>RSA-2048</b></td><td>~2<sup>112</sup> operations &mdash; effectively never</td><td>~8 hours, ~20 million physical qubits</td></tr>
+        <tr><td><b>RSA-4096</b></td><td>~2<sup>140</sup> operations &mdash; effectively never</td><td>Days, tens of millions of physical qubits (rough scaling)</td></tr>
+      </table>
+      <p class="scale-note">
+        Today&rsquo;s largest machines hold around <b>1,000 physical qubits</b>,
+        with error rates near 0.1% per gate and no error correction at scale &mdash;
+        millions of physical qubits away from the table above. So RSA is safe
+        today. But data encrypted <b>now</b> can be recorded and decrypted by the
+        machine of <b>tomorrow</b> &mdash; &ldquo;harvest now, decrypt later&rdquo; &mdash;
+        which is why standards bodies are already moving to post-quantum
+        cryptography. And not everything breaks: symmetric encryption like AES
+        only faces Grover&rsquo;s quadratic speedup, so doubling the key length
+        restores its security.
+      </p>
+    </div>
+
+    <script>
+      "use strict";
+      var $ = function (id) { return document.getElementById(id); };
+
+      function gcd(a, b) {
+        a = Math.abs(a); b = Math.abs(b);
+        while (b !== 0) { var t = a % b; a = b; b = t; }
+        return a;
+      }
+      function modpow(a, x, N) {
+        var r = 1;
+        for (var i = 0; i < x; i++) { r = (r * a) % N; }
+        return r;
+      }
+      function powBig(a, x) {
+        var r = 1n, b = BigInt(a);
+        for (var i = 0; i < x; i++) { r *= b; }
+        return r.toString();
+      }
+      function periodOf(a, N) {
+        for (var r = 1; r <= 2 * N; r++) {
+          if (modpow(a, r, N) === 1) { return r; }
+        }
+        return null;
+      }
+      // Continued fractions of k/M: the convergent with the largest
+      // denominator <= N recovers s/r' from the measured k/2^m.
+      function recoverPeriod(k, M, N) {
+        var terms = [], n0 = k, d0 = M;
+        while (d0 !== 0) {
+          terms.push(Math.floor(n0 / d0));
+          var t = n0 % d0; n0 = d0; d0 = t;
+        }
+        var pPrev = 1, pCurr = terms[0], qPrev = 0, qCurr = 1;
+        var best = { p: pCurr, q: qCurr };
+        for (var i = 1; i < terms.length; i++) {
+          var p = terms[i] * pCurr + pPrev;
+          var q = terms[i] * qCurr + qPrev;
+          pPrev = pCurr; pCurr = p; qPrev = qCurr; qCurr = q;
+          if (q <= N) { best = { p: p, q: q }; }
+        }
+        return best;
+      }
+
+      var A_CHOICES = {
+        15: [2, 4, 7, 8, 11, 13, 14],
+        21: [2, 4, 5, 8, 10, 13, 17, 20],
+        35: [2, 4, 6, 8, 11, 13, 19, 26]
+      };
+      var M = 256; // 8 counting qubits in the toy period-finding run
+
+      var state = { N: 15, a: 7, r: 4, runs: [], factored: null };
+
+      function setChips(container, values, current, attr, onPick) {
+        var el = $(container);
+        el.innerHTML = "";
+        values.forEach(function (v) {
+          var b = document.createElement("button");
+          b.className = "chip" + (v === current ? " active" : "");
+          b.textContent = (attr === "n" ? "N = " : "a = ") + v;
+          b.setAttribute("data-" + attr, String(v));
+          b.addEventListener("click", function () { onPick(v); });
+          el.appendChild(b);
+        });
+      }
+
+      function pickN(n) {
+        state.N = n;
+        // Default a: the worked-example value when available, else a middle choice.
+        if (n === 15) { state.a = 7; }
+        else if (n === 21) { state.a = 2; }
+        else { state.a = 2; }
+        state.runs = [];
+        state.factored = null;
+        renderAll();
+      }
+      function pickA(a) {
+        state.a = a;
+        state.runs = [];
+        state.factored = null;
+        renderAll();
+      }
+
+      function renderPickers() {
+        $("nLabel").textContent = String(state.N);
+        $("aLabel").textContent = String(state.a);
+        setChips("nChips", [15, 21, 35], state.N, "n", pickN);
+        setChips("aChips", A_CHOICES[state.N], state.a, "a", pickA);
+      }
+
+      function renderPowers() {
+        state.r = periodOf(state.a, state.N);
+        var rows = "<tr><th>x</th><th>a<sup>x</sup></th><th>a<sup>x</sup> mod " + state.N + "</th></tr>";
+        for (var x = 0; x <= state.r; x++) {
+          var v = modpow(state.a, x, state.N);
+          var hl = (x === state.r) ? " class=\"hl\"" : "";
+          rows += "<tr" + hl + "><td><b>" + x + "</b></td><td>" +
+            powBig(state.a, x) + "</td><td><b>" + v + "</b>" +
+            (x === state.r ? " &larr; back to 1: the sequence repeats" : "") + "</td></tr>";
+        }
+        $("powersTable").innerHTML = rows;
+        $("periodLine").textContent =
+          "Period r = " + state.r + ": " + state.a + "^" + state.r + " \u2261 1 (mod " + state.N + ")";
+        $("periodSub").textContent =
+          "The powers repeat every " + state.r + " steps, so the function x \u21a6 " +
+          state.a + "^x mod " + state.N + " has period " + state.r + ". " +
+          "Finding this number is the quantum computer\u2019s whole job.";
+      }
+
+      function renderRuns() {
+        var ok = 0, div = 0;
+        state.runs.forEach(function (run) { if (run.ok) { ok++; } else { div++; } });
+        var total = state.runs.length;
+        var bars = "";
+        if (total > 0) {
+          bars += "<div class=\"bar-row\"><div class=\"bar-label\"><span><b>Period found</b> (r&prime; = r)</span><span>" + ok + " / " + total + "</span></div>" +
+            "<div class=\"bar-track\"><div class=\"bar-fill good\" style=\"width:" + (100 * ok / total) + "%\"></div></div></div>";
+          bars += "<div class=\"bar-row\"><div class=\"bar-label\"><span><b>Divisor only</b> (r&prime; divides r, run again)</span><span>" + div + " / " + total + "</span></div>" +
+            "<div class=\"bar-track\"><div class=\"bar-fill bad\" style=\"width:" + (100 * div / total) + "%\"></div></div></div>";
+        }
+        $("tallyBars").innerHTML = bars;
+        if (total === 0) {
+          $("runsLog").innerHTML = "No runs yet. Each run picks a random <b>s</b> and measures a fraction near <b>s / r</b>.";
+          return;
+        }
+        var lines = state.runs.slice(-6).map(function (run) {
+          var frac = run.k + " / " + M;
+          if (run.ok) {
+            return "<b>k = " + run.k + "</b> &rarr; " + frac + " &asymp; " + run.p + " / " + run.q +
+              " &mdash; <span class=\"ok\">period found: r = " + run.q + "</span>";
+          }
+          return "<b>k = " + run.k + "</b> &rarr; " + frac + " &asymp; " + run.p + " / " + run.q +
+            " &mdash; <span class=\"bad\">only a divisor: r&prime; = " + run.q + " divides " + state.r + ", run again</span>";
+        });
+        $("runsLog").innerHTML = lines.join("<br />");
+      }
+
+      function runOnce() {
+        var s = 1 + Math.floor(Math.random() * (state.r - 1)); // 1 .. r-1
+        var k = Math.round(s * M / state.r);
+        var rec = recoverPeriod(k, M, state.N);
+        state.runs.push({ s: s, k: k, p: rec.p, q: rec.q, ok: rec.q === state.r });
+        renderRuns();
+      }
+      function runTen() { for (var i = 0; i < 10; i++) { runOnce(); } }
+
+      function extract() {
+        var r = state.r, N = state.N, a = state.a;
+        var lines = [];
+        if (r % 2 === 1) {
+          lines.push("Check 1: r = " + r + " is <span class=\"bad\">odd</span> &mdash; the recipe needs an even period, so this run fails.");
+          lines.push("Pick another <b>a</b> and try again: about half of all choices work.");
+          state.factored = { fail: true };
+          $("extractLog").innerHTML = lines.join("<br />");
+          return;
+        }
+        var half = modpow(a, r / 2, N);
+        lines.push("Check 1: r = " + r + " is <span class=\"ok\">even</span>.");
+        if (half === N - 1) {
+          lines.push("Check 2: a<sup>r/2</sup> = " + a + "<sup>" + (r / 2) + "</sup> &equiv; " + half +
+            " &equiv; <span class=\"bad\">&minus;1 (mod " + N + ")</span> &mdash; both gcds would give 1 and " + N + ", nothing new.");
+          lines.push("This run fails. Pick another <b>a</b> and try again: about half of all choices work.");
+          state.factored = { fail: true };
+          $("extractLog").innerHTML = lines.join("<br />");
+          return;
+        }
+        lines.push("Check 2: a<sup>r/2</sup> = " + a + "<sup>" + (r / 2) + "</sup> &equiv; " + half +
+          " (mod " + N + ") &mdash; <span class=\"ok\">not &minus;1</span>, so the gcds will split N.");
+        var f1 = gcd(half - 1, N), f2 = gcd(half + 1, N);
+        lines.push("gcd(" + half + " &minus; 1, " + N + ") = gcd(" + (half - 1) + ", " + N + ") = <b>" + f1 + "</b>");
+        lines.push("gcd(" + half + " + 1, " + N + ") = gcd(" + (half + 1) + ", " + N + ") = <b>" + f2 + "</b>");
+        lines.push("<span class=\"ok\">" + N + " = " + f1 + " &times; " + f2 + "</span> &mdash; factored, with one quantum period-finding run and two gcds.");
+        state.factored = { fail: false, f1: f1, f2: f2 };
+        $("extractLog").innerHTML = lines.join("<br />");
+      }
+
+      function resetAll() {
+        state.runs = [];
+        state.factored = null;
+        $("extractLog").innerHTML = "";
+        renderAll();
+      }
+
+      function renderAll() {
+        renderPickers();
+        renderPowers();
+        renderRuns();
+        if (!state.factored) { $("extractLog").innerHTML = ""; }
+      }
+
+      $("btnRun1").addEventListener("click", runOnce);
+      $("btnRun10").addEventListener("click", runTen);
+      $("btnResetRuns").addEventListener("click", function () { state.runs = []; renderRuns(); });
+      $("btnExtract").addEventListener("click", extract);
+      $("btnResetAll").addEventListener("click", resetAll);
+
+      renderAll();
+    </script>
+  </body>
+</html>
