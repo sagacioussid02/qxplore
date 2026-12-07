@@ -1,0 +1,593 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>Quantum Key Distribution: BB84 — Animation</title>
+    <style>
+      :root {
+        --bg: #f6f4ef;
+        --surface: #ffffff;
+        --ink: #1d2430;
+        --ink-soft: #5a6472;
+        --line: #e3ded2;
+        --accent: #2e6f8e;
+        --good: #3e7d4e;
+        --bad: #b3402e;
+        --plain: #8a7a5f;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #14161a;
+          --surface: #1e2126;
+          --ink: #ece9e2;
+          --ink-soft: #a7aeb9;
+          --line: #33373f;
+          --accent: #6db3d8;
+          --good: #6fbf82;
+          --bad: #e07a63;
+          --plain: #a89a7d;
+        }
+      }
+
+      * { box-sizing: border-box; }
+      html, body { margin: 0; padding: 0; }
+
+      body {
+        background: var(--bg);
+        color: var(--ink);
+        font-family: "Avenir Next", "Segoe UI", system-ui, -apple-system, sans-serif;
+        min-height: 100svh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 24px 16px;
+      }
+
+      .stage {
+        width: 100%;
+        max-width: 640px;
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        padding: 28px 26px 24px;
+        text-align: center;
+      }
+
+      .caption {
+        font-size: 15px;
+        font-weight: 600;
+        letter-spacing: 0.02em;
+        color: var(--ink-soft);
+        margin: 0 0 6px;
+      }
+      .caption .step { color: var(--accent); font-variant-numeric: tabular-nums; }
+      .sub {
+        font-size: 13.5px;
+        color: var(--ink-soft);
+        margin: 0 0 14px;
+        line-height: 1.55;
+      }
+      .sub b { color: var(--ink); }
+
+      .controls {
+        display: flex;
+        gap: 8px;
+        justify-content: center;
+        flex-wrap: wrap;
+        margin: 4px 0 16px;
+      }
+      .chip {
+        border: 1px solid var(--accent);
+        background: transparent;
+        color: var(--accent);
+        font: inherit;
+        font-size: 14px;
+        font-weight: 600;
+        border-radius: 999px;
+        padding: 7px 13px;
+        cursor: pointer;
+      }
+      .chip:hover { background: var(--accent); color: #fff; }
+      .chip.active { background: var(--accent); color: #fff; }
+      .chip.ghost {
+        border-color: var(--line);
+        color: var(--ink-soft);
+      }
+      .chip.ghost:hover { background: var(--line); color: var(--ink); }
+      .chip.go {
+        background: var(--accent);
+        color: #fff;
+      }
+      .chip.go:hover { opacity: 0.85; }
+
+      .state {
+        font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+        font-size: clamp(12px, 3.4vw, 15px);
+        font-weight: 700;
+        line-height: 1.5;
+        margin: 12px 0 2px;
+        word-break: break-word;
+      }
+      .state-sub {
+        font-size: 13.5px;
+        color: var(--ink-soft);
+        margin: 0 0 16px;
+        line-height: 1.5;
+      }
+
+      .log {
+        font-size: 13.5px;
+        color: var(--ink-soft);
+        line-height: 1.55;
+        margin: 12px 0 0;
+        min-height: 40px;
+        text-align: left;
+      }
+      .log b { color: var(--ink); }
+      .log .ok { color: var(--good); font-weight: 700; }
+      .log .bad { color: var(--bad); font-weight: 700; }
+
+      .divider {
+        border: none;
+        border-top: 1px solid var(--line);
+        margin: 20px 0 16px;
+      }
+      .code-title {
+        font-size: 15px;
+        font-weight: 600;
+        color: var(--ink-soft);
+        margin: 0 0 4px;
+      }
+      .code-sub {
+        font-size: 13.5px;
+        color: var(--ink-soft);
+        margin: 0 0 12px;
+        line-height: 1.55;
+      }
+      .code-sub b { color: var(--ink); }
+      .scale-note {
+        font-size: 13.5px;
+        color: var(--ink-soft);
+        line-height: 1.55;
+        margin: 12px 0 0;
+        text-align: left;
+      }
+      .scale-note b { color: var(--ink); }
+
+      .picker-label {
+        font-size: 13.5px;
+        font-weight: 600;
+        color: var(--ink-soft);
+        margin: 0 0 4px;
+      }
+      .picker-label b { color: var(--ink); }
+
+      table.scale {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 13.5px;
+        line-height: 1.5;
+        text-align: center;
+        margin: 0 0 10px;
+        font-variant-numeric: tabular-nums;
+      }
+      table.scale th,
+      table.scale td {
+        border: 1px solid var(--line);
+        padding: 8px 6px;
+        vertical-align: top;
+      }
+      table.scale th { color: var(--ink-soft); }
+      table.scale td.rowlabel {
+        text-align: left;
+        color: var(--ink-soft);
+        font-weight: 600;
+        white-space: nowrap;
+      }
+      table.scale td .tag-good { color: var(--good); font-weight: 700; }
+      table.scale td .tag-bad { color: var(--bad); font-weight: 700; }
+      table.scale td.kept { background: var(--bg); font-weight: 700; }
+      table.scale td.err { background: var(--bg); }
+      table.scale td.err b { color: var(--bad); }
+
+      .bars { text-align: left; }
+      .bar-row { margin-bottom: 10px; }
+      .bar-label {
+        display: flex;
+        justify-content: space-between;
+        font-size: 13px;
+        color: var(--ink-soft);
+        margin-bottom: 4px;
+        font-variant-numeric: tabular-nums;
+      }
+      .bar-label b { color: var(--ink); }
+      .bar-track {
+        height: 12px;
+        background: var(--line);
+        border-radius: 999px;
+        overflow: hidden;
+      }
+      .bar-fill {
+        height: 100%;
+        border-radius: 999px;
+        background: var(--plain);
+        transition: width 0.35s ease;
+      }
+      .bar-fill.good { background: var(--good); }
+      .bar-fill.bad { background: var(--bad); }
+
+      pre.code {
+        text-align: left;
+        font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+        font-size: 12.5px;
+        line-height: 1.6;
+        background: var(--bg);
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        padding: 14px 16px;
+        margin: 0 0 10px;
+        overflow-x: auto;
+        white-space: pre;
+      }
+      pre.code .cm { color: var(--ink-soft); }
+    </style>
+  </head>
+  <body>
+    <div class="stage">
+      <p class="caption">BB84 &mdash; build a shared secret key</p>
+      <p class="sub">
+        Alice sends Bob one qubit per key bit, each in a basis she picks at
+        random: <b>+</b> (rectilinear, 0 &rarr; |0&#10217;, 1 &rarr; |1&#10217;) or
+        <b>&times;</b> (diagonal, 0 &rarr; |+&#10217;, 1 &rarr; |&minus;&#10217;).
+        Bob measures each qubit in a basis <b>he</b> picks at random. Where
+        the bases match, Bob reads Alice&rsquo;s bit exactly &mdash; that is the
+        key. Where they differ, his result is a coin flip and the qubit is
+        thrown away.
+      </p>
+
+      <p class="picker-label">Eavesdropper: <b id="eveLabel"></b></p>
+      <div class="controls">
+        <button class="chip active" id="eveOff">Eve: off</button>
+        <button class="chip" id="eveOn">Eve: on (intercept &amp; resend)</button>
+      </div>
+
+      <div class="controls">
+        <button class="chip go" id="btnWorked">Worked example</button>
+        <button class="chip" id="btnRandom">Random round</button>
+        <button class="chip" id="btnRun100">Run 100 rounds</button>
+        <button class="chip ghost" id="btnReset">Reset</button>
+      </div>
+
+      <table class="scale" id="roundTable"></table>
+      <p class="state" id="keyLine"></p>
+      <p class="state-sub" id="keySub"></p>
+      <p class="log" id="verdictLog"></p>
+
+      <hr class="divider" />
+      <p class="code-title">Many rounds &mdash; the error rate is the fingerprint</p>
+      <p class="code-sub">
+        One round has only a few kept bits, so a single error could be luck.
+        Run many rounds and the pattern settles: <b>~0% errors</b> with no
+        eavesdropper, <b>~25% errors</b> when Eve intercepts every qubit.
+        That gap is what Alice and Bob check &mdash; in a real run they
+        publicly compare a random sample of the sifted key and throw it away
+        if the error rate is far above zero.
+      </p>
+      <div class="bars" id="statsBars"></div>
+      <p class="log" id="statsLog"></p>
+
+      <hr class="divider" />
+      <p class="code-title">Why 25%? Eve&rsquo;s two coin flips</p>
+      <p class="scale-note">
+        Eve does not know Alice&rsquo;s basis, so she guesses. <b>Half the
+        time she guesses right</b>: she reads the bit correctly, resends the
+        same state, and leaves no trace. <b>Half the time she guesses
+        wrong</b>: she measures in the wrong basis, the qubit collapses to a
+        random state of the wrong basis, and she resends that. Then even when
+        Bob uses the right basis, his result is a coin flip &mdash; wrong half
+        the time. So on the kept bits, Eve causes an error with probability
+        <b>&frac12; &times; &frac12; = &frac14; = 25%</b>. The physics behind
+        it: measuring in the wrong basis disturbs the state, and an unknown
+        quantum state cannot be copied &mdash; Eve cannot peek and pass the
+        original on untouched.
+      </p>
+
+      <hr class="divider" />
+      <p class="code-title">The protocol as a program (sketch)</p>
+      <p class="code-sub">
+        Alice&rsquo;s encoding and Bob&rsquo;s measurement, in the example
+        language used through this track. One qubit per key bit; the bases
+        are chosen at random for every qubit.
+      </p>
+      <pre class="code"><span class="cm">// Alice: encode one key bit in a random basis</span>
+use q = Qubit();
+if bit == 1 { X(q); }      <span class="cm">// 0 -&gt; |0⟩, 1 -&gt; |1⟩</span>
+if basis == Diagonal { H(q); }  <span class="cm">// +: |0⟩/|1⟩, ×: |+⟩/|−⟩</span>
+<span class="cm">// ... send q to Bob ...</span>
+
+<span class="cm">// Bob: measure in a random basis</span>
+if basis == Diagonal { H(q); }  <span class="cm">// rotate back, then read</span>
+let result = M(q);
+<span class="cm">// Afterwards, Alice and Bob compare bases (not bits)
+// over a public channel and keep only the matches.</span></pre>
+      <p class="scale-note">
+        The finished key is used once, as a <b>one-time pad</b> &mdash; the
+        only encryption that is provably unbreakable &mdash; and then thrown
+        away. Two honest limits: real hardware adds noise, so a small error
+        rate is tolerated and the rest is cleaned up by error correction and
+        <b>privacy amplification</b> (hashing the key shorter to squeeze out
+        any partial information Eve might hold); and BB84 detects
+        eavesdropping, not impersonation &mdash; the public channel where the
+        bases are compared must be <b>authenticated</b>, or Eve could simply
+        pretend to be Bob.
+      </p>
+    </div>
+
+    <script>
+      // ---- BB84 simulation -------------------------------------------------
+      // Bases: "Z" is rectilinear (+), "X" is diagonal (×).
+      // Encoding: Z: 0 -> |0⟩, 1 -> |1⟩; X: 0 -> |+⟩, 1 -> |−⟩.
+      var NQ = 8;
+
+      // Worked example from the lesson: Alice's bits and bases, Bob's bases.
+      // Matches at positions 2, 4, 5, 7 -> sifted key 1010, no errors.
+      var WORKED = {
+        aliceBits:  [0, 1, 1, 0, 1, 0, 0, 1],
+        aliceBases: ["Z", "X", "X", "Z", "X", "Z", "Z", "X"],
+        bobBases:   ["X", "X", "Z", "Z", "X", "X", "Z", "Z"],
+        // Eve's bases for the worked example with Eve on (wrong at 7 of 8,
+        // right only at position 3), plus forced coin-flip outcomes so the
+        // example is deterministic: exactly one kept bit flips (position 4),
+        // giving key 1110 — 1 error in 4 kept bits, 25%.
+        eveBases:   ["X", "Z", "X", "X", "Z", "X", "X", "Z"],
+        forcedEve:  { 0: 0, 1: 1, 3: 1, 4: 0, 5: 0, 6: 1, 7: 1 },
+        forcedBob:  { 0: 0, 1: 1, 2: 0, 3: 1, 4: 1, 5: 0, 6: 0, 7: 1 }
+      };
+
+      var eveOn = false;
+      var stats = { rounds: 0, kept: 0, errors: 0 };
+      var lastSummary = null;
+
+      function $(id) { return document.getElementById(id); }
+
+      function encode(bit, basis) {
+        if (basis === "Z") return bit === 0 ? "|0⟩" : "|1⟩";
+        return bit === 0 ? "|+⟩" : "|−⟩";
+      }
+
+      // The basis a state belongs to: |0⟩/|1⟩ are Z, |+⟩/|−⟩ are X.
+      function stateBasis(state) {
+        return (state === "|0⟩" || state === "|1⟩") ? "Z" : "X";
+      }
+
+      // The bit a state encodes in its own basis.
+      function stateBit(state) {
+        return (state === "|0⟩" || state === "|+⟩") ? 0 : 1;
+      }
+
+      // Measure a state in a basis. Deterministic in the state's own basis,
+      // a coin flip otherwise. `forced` overrides the coin flip (used by the
+      // worked example so it always comes out the same).
+      function measureState(state, basis, forced) {
+        if (stateBasis(state) === basis) return stateBit(state);
+        if (forced !== undefined && forced !== null) return forced;
+        return Math.random() < 0.5 ? 0 : 1;
+      }
+
+      function coin() { return Math.random() < 0.5 ? 0 : 1; }
+      function randomBasis() { return Math.random() < 0.5 ? "Z" : "X"; }
+
+      // Simulate one round of 8 qubits. cfg: {aliceBits, aliceBases,
+      // bobBases, eveOn, eveBases, forcedEve, forcedBob}. Returns the rows
+      // and the sifted key.
+      function simulate(cfg) {
+        var rows = [];
+        var key = "";
+        var kept = 0;
+        var errors = 0;
+        for (var i = 0; i < NQ; i++) {
+          var aBit = cfg.aliceBits[i];
+          var aBasis = cfg.aliceBases[i];
+          var sent = encode(aBit, aBasis);
+          var eveBasis = null, eveBit = null, resent = sent;
+          if (cfg.eveOn) {
+            eveBasis = cfg.eveBases[i];
+            eveBit = measureState(sent, eveBasis,
+              cfg.forcedEve ? cfg.forcedEve[i] : null);
+            resent = encode(eveBit, eveBasis);
+          }
+          var bBasis = cfg.bobBases[i];
+          var bBit = measureState(resent, bBasis,
+            cfg.forcedBob ? cfg.forcedBob[i] : null);
+          var match = aBasis === bBasis;
+          var keptBit = null, error = false;
+          if (match) {
+            kept++;
+            keptBit = bBit;
+            key += String(bBit);
+            if (bBit !== aBit) { errors++; error = true; }
+          }
+          rows.push({
+            i: i, aBit: aBit, aBasis: aBasis, sent: sent,
+            eveBasis: eveBasis, eveBit: eveBit, resent: resent,
+            bBasis: bBasis, bBit: bBit, match: match,
+            keptBit: keptBit, error: error
+          });
+        }
+        return { rows: rows, key: key, kept: kept, errors: errors };
+      }
+
+      function basisGlyph(b) { return b === "Z" ? "+" : "×"; }
+
+      function render(result) {
+        lastSummary = result;
+        var html = "<tr><th></th>";
+        for (var i = 0; i < NQ; i++) html += "<th>Q" + (i + 1) + "</th>";
+        html += "</tr>";
+        function row(label, cells, cls) {
+          var h = '<tr><td class="rowlabel">' + label + "</td>";
+          for (var i = 0; i < NQ; i++) {
+            h += '<td class="' + (cls ? cls[i] : "") + '">' + cells[i] + "</td>";
+          }
+          return h + "</tr>";
+        }
+        var rs = result.rows;
+        html += row("Alice&rsquo;s bit", rs.map(function (r) { return String(r.aBit); }));
+        html += row("Alice&rsquo;s basis", rs.map(function (r) { return basisGlyph(r.aBasis); }));
+        html += row("Qubit sent", rs.map(function (r) { return r.sent; }));
+        html += row("Eve&rsquo;s basis", rs.map(function (r) {
+          return r.eveBasis === null ? "&mdash;" : basisGlyph(r.eveBasis);
+        }));
+        html += row("Eve reads", rs.map(function (r) {
+          return r.eveBit === null ? "&mdash;" : String(r.eveBit);
+        }));
+        html += row("Bob&rsquo;s basis", rs.map(function (r) { return basisGlyph(r.bBasis); }));
+        html += row("Bob reads", rs.map(function (r) { return String(r.bBit); }));
+        html += row("Bases match?", rs.map(function (r) {
+          return r.match ? '<span class="tag-good">✓</span>' : "&mdash;";
+        }));
+        var keptCells = rs.map(function (r) {
+          if (!r.match) return "&mdash;";
+          return r.error ? "<b>" + r.keptBit + "</b>" : String(r.keptBit);
+        });
+        var keptCls = rs.map(function (r) {
+          if (!r.match) return "";
+          return r.error ? "err" : "kept";
+        });
+        html += row("Kept bit", keptCells, keptCls);
+        $("roundTable").innerHTML = html;
+
+        if (result.kept === 0) {
+          $("keyLine").textContent = "Sifted key: (none — no bases matched)";
+        } else {
+          $("keyLine").textContent = "Sifted key: " + result.key +
+            "  ·  " + result.kept + " kept bits, " + result.errors + " error" +
+            (result.errors === 1 ? "" : "s") +
+            (result.kept > 0
+              ? " (" + Math.round(100 * result.errors / result.kept) + "%)" : "");
+        }
+        var sub = "Bases matched on " + result.kept + " of " + NQ +
+          " qubits — about half, as expected, since Bob guesses each basis. " +
+          "The kept bits are the sifted key; the rest are thrown away.";
+        $("keySub").textContent = sub;
+
+        var v;
+        if (result.errors === 0) {
+          v = '<span class="ok">No eavesdropper detected:</span> every kept bit ' +
+            "matches Alice&rsquo;s bit. With no one listening, the sifted " +
+            "key is error-free (in this noiseless lab).";
+        } else {
+          v = '<span class="bad">Eavesdropper detected:</span> ' + result.errors +
+            " of " + result.kept + " kept bits disagree with Alice&rsquo;s bits " +
+            "(" + Math.round(100 * result.errors / result.kept) + "%). Eve&rsquo;s " +
+            "wrong-basis guesses flipped them — that is the fingerprint " +
+            "BB84 leaves behind.";
+        }
+        $("verdictLog").innerHTML = v;
+        renderStats();
+      }
+
+      function renderStats() {
+        var rate = stats.kept > 0 ? 100 * stats.errors / stats.kept : 0;
+        var pct = Math.min(100, Math.max(0, rate));
+        var cls = stats.errors === 0 ? "good" : "bad";
+        $("statsBars").innerHTML =
+          '<div class="bar-row"><div class="bar-label"><span>Error rate on kept bits ' +
+          "(across " + stats.rounds + " round" + (stats.rounds === 1 ? "" : "s") + ")" +
+          "</span><b>" + rate.toFixed(1) + "%</b></div>" +
+          '<div class="bar-track"><div class="bar-fill ' + cls +
+          '" style="width:' + pct.toFixed(1) + '%"></div></div></div>' +
+          '<div class="bar-row"><div class="bar-label"><span>Expected with Eve intercepting</span>' +
+          "<b>25%</b></div>" +
+          '<div class="bar-track"><div class="bar-fill" style="width:25%"></div></div></div>';
+        $("statsLog").innerHTML =
+          "Rounds run: <b>" + stats.rounds + "</b> &middot; kept bits: <b>" +
+          stats.kept + "</b> &middot; errors: <b>" + stats.errors + "</b>. " +
+          (stats.rounds === 0
+            ? "Run some rounds to see the rate settle."
+            : (eveOn
+              ? "With Eve on, the rate settles near 25% — half her guesses are wrong, and half of those flip a kept bit."
+              : "With Eve off, the rate stays at 0% — every kept bit matches."));
+      }
+
+      function runWorked() {
+        var cfg = {
+          aliceBits: WORKED.aliceBits.slice(),
+          aliceBases: WORKED.aliceBases.slice(),
+          bobBases: WORKED.bobBases.slice(),
+          eveOn: eveOn,
+          eveBases: WORKED.eveBases.slice(),
+          forcedEve: eveOn ? WORKED.forcedEve : null,
+          forcedBob: WORKED.forcedBob
+        };
+        var result = simulate(cfg);
+        stats.rounds += 1;
+        stats.kept += result.kept;
+        stats.errors += result.errors;
+        render(result);
+      }
+
+      function randomRound() {
+        var cfg = { aliceBits: [], aliceBases: [], bobBases: [],
+          eveOn: eveOn, eveBases: [], forcedEve: null, forcedBob: null };
+        for (var i = 0; i < NQ; i++) {
+          cfg.aliceBits.push(coin());
+          cfg.aliceBases.push(randomBasis());
+          cfg.bobBases.push(randomBasis());
+          cfg.eveBases.push(randomBasis());
+        }
+        var result = simulate(cfg);
+        stats.rounds += 1;
+        stats.kept += result.kept;
+        stats.errors += result.errors;
+        render(result);
+      }
+
+      function run100() {
+        var last = null;
+        for (var r = 0; r < 100; r++) {
+          var cfg = { aliceBits: [], aliceBases: [], bobBases: [],
+            eveOn: eveOn, eveBases: [], forcedEve: null, forcedBob: null };
+          for (var i = 0; i < NQ; i++) {
+            cfg.aliceBits.push(coin());
+            cfg.aliceBases.push(randomBasis());
+            cfg.bobBases.push(randomBasis());
+            cfg.eveBases.push(randomBasis());
+          }
+          last = simulate(cfg);
+          stats.rounds += 1;
+          stats.kept += last.kept;
+          stats.errors += last.errors;
+        }
+        render(last);
+      }
+
+      function setEve(on) {
+        eveOn = on;
+        $("eveOff").classList.toggle("active", !on);
+        $("eveOn").classList.toggle("active", on);
+        $("eveLabel").textContent = on ? "on — intercept & resend" : "off";
+        renderStats();
+      }
+
+      function resetAll() {
+        stats = { rounds: 0, kept: 0, errors: 0 };
+        runWorked();
+      }
+
+      $("eveOff").addEventListener("click", function () { setEve(false); });
+      $("eveOn").addEventListener("click", function () { setEve(true); });
+      $("btnWorked").addEventListener("click", runWorked);
+      $("btnRandom").addEventListener("click", randomRound);
+      $("btnRun100").addEventListener("click", run100);
+      $("btnReset").addEventListener("click", resetAll);
+
+      // Default: the worked example from the lesson, no Eve.
+      $("eveLabel").textContent = "off";
+      runWorked();
+    </script>
+  </body>
+</html>
