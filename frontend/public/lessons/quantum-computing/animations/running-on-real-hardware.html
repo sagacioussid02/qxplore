@@ -1,0 +1,384 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>Running a Program on Real Quantum Hardware — Animation</title>
+    <style>
+      :root {
+        --bg: #f6f4ef; --surface: #ffffff; --ink: #1d2430; --ink-soft: #5a6472;
+        --line: #e3ded2; --accent: #2e6f8e; --good: #3e7d4e; --bad: #b3402e; --plain: #8a7a5f;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #14161a; --surface: #1e2126; --ink: #ece9e2; --ink-soft: #a7aeb9;
+          --line: #33373f; --accent: #6db3d8; --good: #6fbf82; --bad: #e07a63; --plain: #a89a7d;
+        }
+      }
+      * { box-sizing: border-box; }
+      html, body { margin: 0; padding: 0; }
+      body {
+        background: var(--bg); color: var(--ink);
+        font-family: "Avenir Next", "Segoe UI", system-ui, -apple-system, sans-serif;
+        min-height: 100svh; display: flex; align-items: flex-start; justify-content: center;
+        padding: 24px 16px;
+      }
+      .stage {
+        width: 100%; max-width: 640px; background: var(--surface);
+        border: 1px solid var(--line); border-radius: 14px;
+        padding: 28px 26px 24px; text-align: center;
+      }
+      .caption { font-size: 15px; font-weight: 600; letter-spacing: 0.02em; color: var(--ink-soft); margin: 0 0 6px; }
+      .sub { font-size: 13.5px; color: var(--ink-soft); margin: 0 0 14px; line-height: 1.55; }
+      .sub b { color: var(--ink); }
+      .controls { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin: 4px 0 14px; }
+      .chip {
+        border: 1px solid var(--accent); background: transparent; color: var(--accent);
+        font: inherit; font-size: 14px; font-weight: 600; border-radius: 999px;
+        padding: 7px 13px; cursor: pointer;
+      }
+      .chip:hover { background: var(--accent); color: #fff; }
+      .chip.active { background: var(--accent); color: #fff; }
+      .chip.ghost { border-color: var(--line); color: var(--ink-soft); }
+      .chip.ghost:hover { background: var(--line); color: var(--ink); }
+      .chip.go { background: var(--accent); color: #fff; }
+      .chip.go:hover { opacity: 0.85; }
+      .chip:disabled { opacity: 0.4; cursor: default; }
+      .chip:disabled:hover { background: transparent; color: var(--accent); }
+      .panel {
+        border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px;
+        margin: 14px 0; text-align: left;
+      }
+      .panel h3 { margin: 0 0 8px; font-size: 14px; color: var(--accent); letter-spacing: 0.02em; }
+      .panel p { margin: 6px 0; font-size: 13.5px; line-height: 1.55; color: var(--ink-soft); }
+      .panel p b { color: var(--ink); }
+      .big {
+        font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+        font-size: clamp(15px, 4vw, 19px); font-weight: 700; line-height: 1.5; margin: 8px 0 2px;
+        text-align: center;
+      }
+      .verdict { font-size: 13.5px; line-height: 1.55; margin: 6px 0 0; text-align: center; }
+      .verdict.good { color: var(--good); }
+      .verdict.bad { color: var(--bad); }
+      input[type="range"] { width: 100%; accent-color: var(--accent); margin: 8px 0 2px; }
+      .steps { list-style: none; margin: 10px 0 4px; padding: 0; }
+      .steps li {
+        display: flex; gap: 10px; align-items: baseline; padding: 6px 8px;
+        border-radius: 7px; font-size: 13.5px; color: var(--ink-soft);
+      }
+      .steps li .dot {
+        flex: 0 0 auto; width: 20px; text-align: center;
+        font-family: ui-monospace, Menlo, Consolas, monospace; font-weight: 700;
+      }
+      .steps li.now { background: color-mix(in srgb, var(--accent) 13%, transparent); color: var(--ink); font-weight: 600; }
+      .steps li.done { color: var(--ink-soft); }
+      .steps li.done .dot { color: var(--good); }
+      .steps li.now .dot { color: var(--accent); }
+      .bars { margin: 10px 0 2px; }
+      .bar-row { display: flex; align-items: center; gap: 10px; margin: 6px 0; font-size: 13px; }
+      .bar-label { width: 92px; text-align: right; font-family: ui-monospace, Menlo, Consolas, monospace; }
+      .bar-track { flex: 1; height: 18px; background: color-mix(in srgb, var(--ink) 8%, transparent); border-radius: 5px; overflow: hidden; }
+      .bar-fill { height: 100%; background: var(--accent); border-radius: 5px; transition: width 0.25s ease; }
+      .bar-fill.alt { background: var(--plain); }
+      .bar-val { width: 128px; font-variant-numeric: tabular-nums; color: var(--ink-soft); }
+      .note { font-size: 13px; color: var(--ink-soft); line-height: 1.55; margin: 8px 0 0; }
+      .note b { color: var(--ink); }
+      .code {
+        font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: 12.5px;
+        background: color-mix(in srgb, var(--ink) 6%, transparent); border: 1px solid var(--line);
+        border-radius: 8px; padding: 10px 12px; white-space: pre-wrap; line-height: 1.6; margin: 8px 0;
+      }
+      .dots { display: flex; flex-wrap: wrap; gap: 4px 10px; justify-content: center; margin: 8px 0 2px;
+        font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12.5px; }
+      .dots span { padding: 2px 7px; border: 1px solid var(--line); border-radius: 999px; }
+      .dots span.in { border-color: var(--good); color: var(--good); }
+      .dots span.out { border-color: var(--bad); color: var(--bad); }
+    </style>
+  </head>
+  <body>
+    <div class="stage">
+      <p class="caption">HARDWARE JOB LAB</p>
+      <p class="sub">
+        Running on real hardware is not pressing “run” — it is <b>posting a job</b> and
+        collecting it later. <b>Part 1:</b> walk one job through its whole life, from
+        submission to counts. <b>Part 2:</b> how many shots you need before the counts
+        mean anything.
+      </p>
+
+      <div class="panel">
+        <h3>PART 1 — THE LIFE OF A JOB</h3>
+        <p>
+          The program is the track's old friend: prepare <b>(3/5)|0⟩ + (4/5)|1⟩</b> and
+          measure — the ideal answer is <b>36% zeros, 64% ones</b>. Pick a target and a
+          shot count, submit, then advance the job step by step.
+        </p>
+        <div class="controls" id="targetRow">
+          <button class="chip" data-target="sim">Local simulator</button>
+          <button class="chip active" data-target="falcon">Hardware “Falcon-27”</button>
+          <button class="chip" data-target="ion">Hardware “Ion-20”</button>
+        </div>
+        <div class="controls" id="shotsRow">
+          <button class="chip" data-shots="100">100 shots</button>
+          <button class="chip active" data-shots="1000">1,000 shots</button>
+          <button class="chip" data-shots="10000">10,000 shots</button>
+        </div>
+        <p class="note" id="targetCard"></p>
+        <div class="controls">
+          <button class="chip go" id="submitBtn">Submit job</button>
+          <button class="chip" id="advanceBtn" disabled>Advance the job ▸</button>
+          <button class="chip ghost" id="resetBtn">Reset</button>
+        </div>
+        <ul class="steps" id="stepsList"></ul>
+        <p class="note" id="stageNote">No job yet. A simulator job skips the queue; a hardware job joins it.</p>
+        <div class="bars">
+          <div class="bar-row"><span class="bar-label">count of 0</span><div class="bar-track"><div class="bar-fill" id="bar0" style="width:0%"></div></div><span class="bar-val" id="val0">—</span></div>
+          <div class="bar-row"><span class="bar-label">count of 1</span><div class="bar-track"><div class="bar-fill alt" id="bar1" style="width:0%"></div></div><span class="bar-val" id="val1">—</span></div>
+        </div>
+        <p class="note" id="resultNote">Results appear here when the job completes: counts, never amplitudes.</p>
+      </div>
+
+      <div class="panel">
+        <h3>PART 2 — HOW MANY SHOTS? SAMPLING ERROR</h3>
+        <p>
+          Counts are a <b>sample</b>. If the true chance of a 1 is p, an estimate from
+          N shots wobbles with <b>standard error √(p(1−p)/N)</b> — and the only way to
+          shrink it is more shots: <b>100× the shots buys 10× the precision</b>.
+          Drag the shot count, then run 20 identical jobs and watch the estimates scatter.
+        </p>
+        <input type="range" id="shotsSlider" min="0" max="6" step="1" value="4" />
+        <div class="big" id="seLine">1,000 shots → standard error ≈ 1.5%</div>
+        <p class="verdict" id="seVerdict"></p>
+        <div class="controls">
+          <button class="chip go" id="run20Btn">Run 20 jobs at this shot count</button>
+        </div>
+        <div class="dots" id="dots"></div>
+        <p class="note" id="spreadNote">Each job estimates P(1) for the same 64% state. Green = within one standard error of 64%; red = outside it (about a third of jobs land outside one standard error — that is normal scatter, not a broken device).</p>
+      </div>
+
+      <div class="panel">
+        <h3>READING THE RESULTS BACK</h3>
+        <p>
+          A finished job hands back a <b>job id</b> and a table of <b>counts</b> — in
+          code, roughly this shape, whatever the platform:
+        </p>
+        <div class="code">job    = submit(program, target, shots = 1000)
+counts = job.wait_for_results()   # { '0': 371, '1': 629 }
+p1     = counts['1'] / 1000       # 0.629 — an estimate, not the state</div>
+        <p>
+          Read counts as <b>probabilities plus an error bar</b>: divide by the shots,
+          then attach ±√(p(1−p)/N). Compare against what your simulator predicted.
+          Close, within the error bar? The circuit and the device agree. Systematically
+          dragged toward 50/50 beyond the error bar? That is the device's noise
+          (lesson 25), not bad luck. And if the job <b>fails</b> instead — too many
+          qubits for the target, or a circuit the transpiler cannot fit onto the
+          device's connections — it fails with a reason, before any shots are spent.
+        </p>
+      </div>
+    </div>
+
+    <script>
+      "use strict";
+      // True state: (3/5)|0> + (4/5)|1>, so P(1) = 0.64.
+      // A target flips each measured bit with probability `flip`:
+      // observed P(1) = flip + (1 - 2*flip) * 0.64  (same model as lesson 25).
+      var P1 = 0.64;
+      var TARGETS = {
+        sim: { name: "Local simulator", flip: 0.0, queue: 0,
+          card: "<b>Local simulator.</b> No queue, no job id ceremony — it starts the moment you submit and the “job” is just your own machine pretending. Exact apart from sampling scatter." },
+        falcon: { name: "Hardware “Falcon-27”", flip: 0.04, queue: 3,
+          card: "<b>Falcon-27 (a made-up but typical device).</b> 27 physical qubits. Your job waits behind 3 others, and about 4% of results come back flipped — expect P(1) near 62.9%, dragged toward 50/50." },
+        ion: { name: "Hardware “Ion-20”", flip: 0.015, queue: 1,
+          card: "<b>Ion-20 (a made-up but typical device).</b> 20 physical qubits, steadier: about 1.5% of results flipped, so expect P(1) near 63.6% — and only 1 job ahead of yours in the queue." }
+      };
+      function observedP1(flip) { return flip + (1 - 2 * flip) * P1; }
+      function stdErr(p, n) { return Math.sqrt(p * (1 - p) / n); }
+      function fmtInt(x) { return x.toLocaleString("en-US"); }
+
+      // ---------- Part 1: the life of a job ----------
+      var current = "falcon", shots = 1000;
+      var targetCard = document.getElementById("targetCard");
+      var stepsList = document.getElementById("stepsList");
+      var stageNote = document.getElementById("stageNote");
+      var resultNote = document.getElementById("resultNote");
+      var submitBtn = document.getElementById("submitBtn");
+      var advanceBtn = document.getElementById("advanceBtn");
+      var bar0 = document.getElementById("bar0"), bar1 = document.getElementById("bar1");
+      var val0 = document.getElementById("val0"), val1 = document.getElementById("val1");
+
+      // Stages are built per target: hardware adds queue stages.
+      var stages = [], stageIdx = -1, jobDone = false;
+
+      function buildStages() {
+        var t = TARGETS[current];
+        var list = [
+          { key: "submitted", label: "Submitted — the job gets an id and your shot count is booked",
+            note: "<b>Submitted.</b> The platform records the job — program, target, " + fmtInt(shots) + " shots — and hands back a <b>job id</b>. Nothing has run yet; the id is how you will ask about it later, from any session." },
+          { key: "transpiled", label: "Transpiled — rewritten in the device's native gates and layout",
+            note: "<b>Transpiled.</b> Your gates are rewritten into the few gates this device physically performs, and your logical qubits are laid out on its real ones. A gate between two qubits the device does not connect costs extra swap steps — three extra two-qubit gates each — so the circuit that runs is longer, and noisier, than the one you wrote." }
+        ];
+        for (var q = t.queue; q >= 1; q--) {
+          list.push({ key: "queued" + q, label: "Queued — " + q + (q === 1 ? " job" : " jobs") + " ahead of yours",
+            note: "<b>Queued.</b> Real devices serve one job at a time and everyone shares them, so jobs line up fairly. " + q + (q === 1 ? " job is" : " jobs are") + " ahead of yours. Queue time is wall-clock time you simply wait — minutes on a quiet day, hours on a busy one." });
+        }
+        list.push({ key: "running", label: "Running — the device repeats the circuit, shot after shot",
+          note: "<b>Running.</b> The device prepares the state, applies the transpiled circuit, and measures — then does it again, " + fmtInt(shots) + " times in all. There is no peeking mid-run: each shot collapses, so the state is rebuilt from scratch every time." });
+        list.push({ key: "completed", label: "Completed — counts are ready to read back",
+          note: "<b>Completed.</b> The job's whole output is the counts below. No amplitudes, no state — hardware never has them to give. What you do with counts is Part 2's question: how far can they be trusted?" });
+        return list;
+      }
+
+      function renderTarget() { targetCard.innerHTML = TARGETS[current].card; }
+
+      function renderSteps() {
+        stepsList.innerHTML = "";
+        for (var i = 0; i < stages.length; i++) {
+          var li = document.createElement("li");
+          if (i < stageIdx) li.className = "done";
+          else if (i === stageIdx) li.className = "now";
+          var dot = document.createElement("span");
+          dot.className = "dot";
+          dot.textContent = i < stageIdx ? "✓" : (i === stageIdx ? "▸" : "·");
+          var txt = document.createElement("span");
+          txt.textContent = stages[i].label;
+          li.appendChild(dot); li.appendChild(txt);
+          stepsList.appendChild(li);
+        }
+      }
+
+      function finishJob() {
+        var t = TARGETS[current];
+        var p = observedP1(t.flip);
+        var ones = 0;
+        for (var i = 0; i < shots; i++) { if (Math.random() < p) ones++; }
+        var zeros = shots - ones;
+        bar0.style.width = (100 * zeros / shots) + "%";
+        bar1.style.width = (100 * ones / shots) + "%";
+        val0.textContent = fmtInt(zeros) + " (" + (100 * zeros / shots).toFixed(1) + "%)";
+        val1.textContent = fmtInt(ones) + " (" + (100 * ones / shots).toFixed(1) + "%)";
+        var est = ones / shots, se = stdErr(est, shots);
+        var note = t.name + " returned <b>" + fmtInt(ones) + " ones in " + fmtInt(shots) +
+          " shots → P̂(1) = " + (100 * est).toFixed(1) + "% ± " + (100 * se).toFixed(1) +
+          "%</b> (one standard error). The ideal answer is 64.0%.";
+        if (t.flip === 0) {
+          note += " Any gap from 64% here is pure sampling scatter — with this many shots, a gap of about " +
+            (100 * se).toFixed(1) + "% is unremarkable.";
+        } else {
+          note += " The device's " + (t.flip * 100).toFixed(1) + "% flip rate alone predicts " +
+            (100 * p).toFixed(1) + "% — noise dragging the answer toward 50/50, exactly as lesson 25 warned. Scatter and drift together explain the result; neither means the circuit was wrong.";
+        }
+        resultNote.innerHTML = note;
+        jobDone = true;
+        advanceBtn.disabled = true;
+      }
+
+      function submitJob() {
+        stages = buildStages();
+        stageIdx = 0;
+        jobDone = false;
+        bar0.style.width = "0%"; bar1.style.width = "0%";
+        val0.textContent = "—"; val1.textContent = "—";
+        resultNote.textContent = "The job is in the system. Advance it to watch it move.";
+        renderSteps();
+        stageNote.innerHTML = stages[0].note;
+        submitBtn.disabled = true;
+        advanceBtn.disabled = false;
+      }
+
+      function advanceJob() {
+        if (stageIdx < 0 || jobDone) return;
+        stageIdx++;
+        if (stageIdx >= stages.length) { stageIdx = stages.length - 1; return; }
+        renderSteps();
+        stageNote.innerHTML = stages[stageIdx].note;
+        if (stages[stageIdx].key === "completed") finishJob();
+      }
+
+      function resetJob() {
+        stages = []; stageIdx = -1; jobDone = false;
+        stepsList.innerHTML = "";
+        bar0.style.width = "0%"; bar1.style.width = "0%";
+        val0.textContent = "—"; val1.textContent = "—";
+        stageNote.textContent = "No job yet. A simulator job skips the queue; a hardware job joins it.";
+        resultNote.textContent = "Results appear here when the job completes: counts, never amplitudes.";
+        submitBtn.disabled = false;
+        advanceBtn.disabled = true;
+      }
+
+      document.getElementById("targetRow").addEventListener("click", function (ev) {
+        var btn = ev.target.closest("[data-target]");
+        if (!btn) return;
+        current = btn.getAttribute("data-target");
+        var chips = document.querySelectorAll("#targetRow .chip");
+        for (var i = 0; i < chips.length; i++) {
+          chips[i].classList.toggle("active", chips[i].getAttribute("data-target") === current);
+        }
+        renderTarget();
+        resetJob();
+      });
+      document.getElementById("shotsRow").addEventListener("click", function (ev) {
+        var btn = ev.target.closest("[data-shots]");
+        if (!btn) return;
+        shots = parseInt(btn.getAttribute("data-shots"), 10);
+        var chips = document.querySelectorAll("#shotsRow .chip");
+        for (var i = 0; i < chips.length; i++) {
+          chips[i].classList.toggle("active", parseInt(chips[i].getAttribute("data-shots"), 10) === shots);
+        }
+        resetJob();
+      });
+      submitBtn.addEventListener("click", submitJob);
+      advanceBtn.addEventListener("click", advanceJob);
+      document.getElementById("resetBtn").addEventListener("click", resetJob);
+
+      // ---------- Part 2: sampling error ----------
+      var SHOT_STEPS = [10, 50, 100, 500, 1000, 10000, 100000];
+      var shotsSlider = document.getElementById("shotsSlider");
+      var seLine = document.getElementById("seLine");
+      var seVerdict = document.getElementById("seVerdict");
+      var dots = document.getElementById("dots");
+      var spreadNote = document.getElementById("spreadNote");
+      var SPREAD_DEFAULT = spreadNote.textContent;
+
+      function sliderShots() { return SHOT_STEPS[parseInt(shotsSlider.value, 10)]; }
+
+      function renderSE() {
+        var n = sliderShots();
+        var se = stdErr(P1, n);
+        seLine.textContent = fmtInt(n) + " shots → standard error ≈ " + (100 * se).toFixed(se < 0.01 ? 2 : 1) + "%";
+        var lo = 100 * (P1 - se), hi = 100 * (P1 + se);
+        seVerdict.className = "verdict";
+        seVerdict.textContent = "So one job measuring this state typically lands between " +
+          lo.toFixed(1) + "% and " + hi.toFixed(1) + "% ones — the truth is 64.0%, and the wobble is sampling, not the device.";
+      }
+      shotsSlider.addEventListener("input", function () { renderSE(); dots.innerHTML = ""; spreadNote.textContent = SPREAD_DEFAULT; });
+
+      document.getElementById("run20Btn").addEventListener("click", function () {
+        var n = sliderShots();
+        var se = stdErr(P1, n);
+        dots.innerHTML = "";
+        var inside = 0, min = 1, max = 0;
+        for (var j = 0; j < 20; j++) {
+          var ones = 0;
+          for (var i = 0; i < n; i++) { if (Math.random() < P1) ones++; }
+          var est = ones / n;
+          if (est < min) min = est;
+          if (est > max) max = est;
+          var within = Math.abs(est - P1) <= se;
+          if (within) inside++;
+          var s = document.createElement("span");
+          s.className = within ? "in" : "out";
+          s.textContent = (100 * est).toFixed(n >= 1000 ? 1 : 0) + "%";
+          dots.appendChild(s);
+        }
+        spreadNote.innerHTML = "20 jobs, " + fmtInt(n) + " shots each, same state: estimates ran from <b>" +
+          (100 * min).toFixed(1) + "% to " + (100 * max).toFixed(1) + "%</b>, and <b>" + inside +
+          " of 20</b> landed within one standard error (" + (100 * se).toFixed(1) +
+          "%) of 64% — about two-thirds, as the maths promises. A single job a bit outside the bar is luck; every job dragged the same way is a signal.";
+      });
+
+      renderTarget();
+      renderSE();
+    </script>
+  </body>
+</html>
