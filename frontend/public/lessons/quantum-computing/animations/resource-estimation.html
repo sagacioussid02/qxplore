@@ -1,0 +1,277 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>Resource Estimation: What a Useful Quantum Computer Costs — Animation</title>
+    <style>
+      :root {
+        --bg: #f6f4ef; --surface: #ffffff; --ink: #1d2430; --ink-soft: #5a6472;
+        --line: #e3ded2; --accent: #2e6f8e; --good: #3e7d4e; --bad: #b3402e; --plain: #8a7a5f;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #14161a; --surface: #1e2126; --ink: #ece9e2; --ink-soft: #a7aeb9;
+          --line: #33373f; --accent: #6db3d8; --good: #6fbf82; --bad: #e07a63; --plain: #a89a7d;
+        }
+      }
+      * { box-sizing: border-box; }
+      html, body { margin: 0; padding: 0; }
+      body {
+        background: var(--bg); color: var(--ink);
+        font-family: "Avenir Next", "Segoe UI", system-ui, -apple-system, sans-serif;
+        min-height: 100svh; display: flex; align-items: flex-start; justify-content: center;
+        padding: 24px 16px;
+      }
+      .stage {
+        width: 100%; max-width: 640px; background: var(--surface);
+        border: 1px solid var(--line); border-radius: 14px;
+        padding: 28px 26px 24px; text-align: center;
+      }
+      .caption { font-size: 15px; font-weight: 600; letter-spacing: 0.02em; color: var(--ink-soft); margin: 0 0 6px; }
+      .sub { font-size: 13.5px; color: var(--ink-soft); margin: 0 0 14px; line-height: 1.55; }
+      .sub b { color: var(--ink); }
+      .controls { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin: 4px 0 14px; }
+      .chip {
+        border: 1px solid var(--accent); background: transparent; color: var(--accent);
+        font: inherit; font-size: 14px; font-weight: 600; border-radius: 999px;
+        padding: 7px 13px; cursor: pointer;
+      }
+      .chip:hover { background: var(--accent); color: #fff; }
+      .chip.active { background: var(--accent); color: #fff; }
+      .chip.ghost { border-color: var(--line); color: var(--ink-soft); }
+      .chip.ghost:hover { background: var(--line); color: var(--ink); }
+      .panel {
+        border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px;
+        margin: 14px 0; text-align: left;
+      }
+      .panel h3 { margin: 0 0 8px; font-size: 14px; color: var(--accent); letter-spacing: 0.02em; }
+      .panel p { margin: 6px 0; font-size: 13.5px; line-height: 1.55; color: var(--ink-soft); }
+      .panel p b { color: var(--ink); }
+      .big {
+        font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+        font-size: clamp(15px, 4vw, 19px); font-weight: 700; line-height: 1.5; margin: 8px 0 2px;
+        text-align: center;
+      }
+      .verdict { font-size: 13.5px; line-height: 1.55; margin: 6px 0 0; text-align: center; }
+      .verdict.good { color: var(--good); }
+      .verdict.bad { color: var(--bad); }
+      .note { font-size: 13px; color: var(--ink-soft); line-height: 1.55; margin: 8px 0 0; }
+      .note b { color: var(--ink); }
+      .rows { margin: 10px 0 2px; }
+      .row { display: flex; justify-content: space-between; gap: 12px; padding: 5px 2px; font-size: 13.5px; border-bottom: 1px dashed var(--line); }
+      .row:last-child { border-bottom: none; }
+      .row .k { color: var(--ink-soft); }
+      .row .v { font-family: ui-monospace, Menlo, Consolas, monospace; font-weight: 700; font-variant-numeric: tabular-nums; text-align: right; }
+      .lbl { font-size: 12.5px; font-weight: 700; letter-spacing: 0.04em; color: var(--ink-soft); margin: 10px 0 2px; }
+    </style>
+  </head>
+  <body>
+    <div class="stage">
+      <p class="caption">RESOURCE ESTIMATOR LAB</p>
+      <p class="sub">
+        An estimate turns an algorithm into a <b>shopping list</b>: how many physical
+        qubits, running for how long. <b>Part 1:</b> price the qubits — pick an
+        algorithm, a hardware error rate, and how reliable each logical operation
+        must be. <b>Part 2:</b> price the time.
+      </p>
+
+      <div class="panel">
+        <h3>PART 1 — FROM LOGICAL QUBITS TO PHYSICAL QUBITS</h3>
+        <p>
+          The workhorse code (the <b>surface code</b>) builds one logical qubit from a
+          square patch of physical qubits. The patch size is its <b>distance d</b>:
+          about <b>2d² physical qubits per logical qubit</b> (d² holding data, d²
+          helping with the checks from lesson 24). Bigger patches fail less often:
+          the logical error rate per operation is roughly
+          <b>0.1 × (100p)<sup>(d+1)/2</sup></b>, where p is the physical error rate —
+          as long as p is below the <b>threshold, about 1%</b>.
+        </p>
+        <p class="lbl">ALGORITHM (LOGICAL QUBITS)</p>
+        <div class="controls" id="algoRow">
+          <button class="chip" data-algo="demo">Demo circuit — 50</button>
+          <button class="chip" data-algo="chem">Chemistry sketch — 1,000</button>
+          <button class="chip active" data-algo="shor">Shor, RSA-2048 — 6,190</button>
+        </div>
+        <p class="lbl">PHYSICAL ERROR RATE p</p>
+        <div class="controls" id="pRow">
+          <button class="chip" data-p="0.005">0.5%</button>
+          <button class="chip active" data-p="0.001">0.1%</button>
+          <button class="chip" data-p="0.0001">0.01%</button>
+        </div>
+        <p class="lbl">TARGET: LOGICAL ERROR PER OPERATION</p>
+        <div class="controls" id="tRow">
+          <button class="chip" data-t="1e-6">1 in a million</button>
+          <button class="chip" data-t="1e-9">1 in a billion</button>
+          <button class="chip active" data-t="1e-12">1 in a trillion</button>
+        </div>
+        <div class="rows">
+          <div class="row"><span class="k">Smallest distance d that hits the target</span><span class="v" id="dOut">–</span></div>
+          <div class="row"><span class="k">Logical error at that d</span><span class="v" id="plOut">–</span></div>
+          <div class="row"><span class="k">Physical qubits per logical qubit (2d²)</span><span class="v" id="perOut">–</span></div>
+          <div class="row"><span class="k">Total just to hold the logical qubits</span><span class="v" id="totOut">–</span></div>
+        </div>
+        <p class="verdict" id="estNote"></p>
+        <p class="note">
+          Holding the qubits is not the whole machine. Algorithms like Shor's also
+          need <b>factories</b> — extra patches that manufacture the special states
+          the algorithm consumes — plus room to route operations. In the published
+          2021 estimate for RSA-2048 those extras took the total from ~5.5 million
+          to <b>~20 million physical qubits</b>. A 2025 re-estimate, with better
+          codes and more patience, got it <b>under 1 million — but the run stretches
+          to nearly a week</b>. Same algorithm, wildly different bills: an estimate
+          is an argument about assumptions, not a fact.
+        </p>
+      </div>
+
+      <div class="panel">
+        <h3>PART 2 — TIME IS A COST TOO</h3>
+        <p>
+          A logical operation is not instant: the checks have to run for <b>d
+          rounds</b> before the patch can be trusted, so one logical operation
+          takes about <b>d × the round time</b>. At a typical round time of
+          1 microsecond, the distance from Part 1 sets the clock. Pick how many
+          operations must happen <b>one after another</b> (the circuit's depth —
+          operations side by side are already paid for in qubits):
+        </p>
+        <div class="controls" id="stepsRow">
+          <button class="chip" data-steps="1e6">1 million steps</button>
+          <button class="chip" data-steps="1e8">100 million steps</button>
+          <button class="chip active" data-steps="1e9">1 billion steps</button>
+        </div>
+        <div class="rows">
+          <div class="row"><span class="k">Time per logical operation (d rounds × 1 µs)</span><span class="v" id="opOut">–</span></div>
+          <div class="row"><span class="k">Total run time</span><span class="v" id="runOut">–</span></div>
+        </div>
+        <p class="verdict" id="timeNote"></p>
+        <p class="note">
+          This is the trade at the heart of every estimate: <b>space for time</b>.
+          More physical qubits (bigger factories, more parallelism) buy a faster
+          run; fewer qubits mean waiting longer. The 2021 → 2025 change above is
+          exactly that trade, taken the other way.
+        </p>
+      </div>
+
+      <div class="controls">
+        <button class="chip ghost" id="resetBtn">Reset the lab</button>
+      </div>
+      <p class="note">
+        Try the extremes: at a 0.5% error rate the distance balloons — you are
+        close to the 1% threshold, so each extra layer of patch buys very little.
+        At 0.01% the same reliability costs a small fraction of the qubits.
+        <b>Halving the hardware error rate is worth more than any cleverness in
+        the algorithm</b> — which is why hardware teams chase it so hard.
+      </p>
+    </div>
+
+    <script>
+      'use strict';
+      var ALGOS = {
+        demo: { logical: 50, label: 'Demo circuit' },
+        chem: { logical: 1000, label: 'Chemistry sketch' },
+        shor: { logical: 6190, label: 'Shor, RSA-2048' }
+      };
+      var state = { algo: 'shor', p: 0.001, target: 1e-12, steps: 1e9 };
+
+      function el(id) { return document.getElementById(id); }
+      function fmt(n) {
+        return Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+      }
+      function fmtErr(x) {
+        if (x >= 0.01) return x.toFixed(3);
+        var e = Math.floor(Math.log10(x));
+        var m = x / Math.pow(10, e);
+        return m.toFixed(1) + '×10^' + e;
+      }
+      // Smallest odd d with 0.1 * (100p)^((d+1)/2) <= target, compared in log
+      // space so exact powers (0.1^12 = 1e-12) are not lost to float error.
+      function findDistance(p, target) {
+        var ratio = 100 * p;
+        if (ratio >= 1) return null; // at/above threshold: no distance helps
+        var logTarget = Math.log10(target);
+        for (var k = 1; k <= 500; k++) {
+          var logPL = -1 + k * Math.log10(ratio);
+          if (logPL <= logTarget + 1e-9) return { d: 2 * k - 1, pL: Math.pow(10, logPL) };
+        }
+        return null;
+      }
+      function fmtDuration(sec) {
+        if (sec < 120) return sec.toFixed(1) + ' seconds';
+        if (sec < 7200) return (sec / 60).toFixed(1) + ' minutes';
+        if (sec < 172800) return (sec / 3600).toFixed(1) + ' hours';
+        if (sec < 63072000) return (sec / 86400).toFixed(1) + ' days';
+        return (sec / 31557600).toFixed(1) + ' years';
+      }
+      function render() {
+        var algo = ALGOS[state.algo];
+        var found = findDistance(state.p, state.target);
+        if (!found) {
+          el('dOut').textContent = 'impossible';
+          el('plOut').textContent = '–';
+          el('perOut').textContent = '–';
+          el('totOut').textContent = '–';
+          el('estNote').textContent = 'At or above the ~1% threshold, a bigger patch never helps — the logical error rate stays stuck no matter how large d grows.';
+          el('estNote').className = 'verdict bad';
+          el('opOut').textContent = '–';
+          el('runOut').textContent = '–';
+          el('timeNote').textContent = '';
+          return;
+        }
+        var per = 2 * found.d * found.d;
+        var total = per * algo.logical;
+        el('dOut').textContent = 'd = ' + found.d;
+        el('plOut').textContent = '≈ ' + fmtErr(found.pL) + ' per operation';
+        el('perOut').textContent = fmt(per);
+        el('totOut').textContent = '≈ ' + fmt(total) + ' physical qubits';
+        if (state.algo === 'shor' && state.p === 0.001 && state.target === 1e-12) {
+          el('estNote').textContent = 'The worked example: ~5.5 million physical qubits just to hold RSA-2048\u2019s 6,190 logical qubits — factories and routing take the published total to ~20 million.';
+          el('estNote').className = 'verdict good';
+        } else {
+          el('estNote').textContent = algo.label + ': ' + fmt(algo.logical) + ' logical qubits at ' + fmt(per) + ' physical each.';
+          el('estNote').className = 'verdict';
+        }
+        var opUs = found.d; // d rounds x 1 microsecond
+        el('opOut').textContent = opUs + ' µs';
+        var sec = state.steps * opUs * 1e-6;
+        el('runOut').textContent = '≈ ' + fmtDuration(sec);
+        if (state.steps === 1e9 && state.p === 0.001 && state.target === 1e-12) {
+          el('timeNote').textContent = 'A billion sequential operations at d = 21 take ≈ 5.8 hours — the same ballpark as the published ~8-hour RSA-2048 estimate. The estimate hangs together.';
+          el('timeNote').className = 'verdict good';
+        } else {
+          el('timeNote').textContent = '';
+          el('timeNote').className = 'verdict';
+        }
+      }
+      function wire(rowId, attr, apply) {
+        el(rowId).addEventListener('click', function (ev) {
+          var btn = ev.target.closest('button[data-' + attr + ']');
+          if (!btn) return;
+          var chips = el(rowId).querySelectorAll('.chip');
+          for (var i = 0; i < chips.length; i++) chips[i].classList.remove('active');
+          btn.classList.add('active');
+          apply(btn.getAttribute('data-' + attr));
+          render();
+        });
+      }
+      wire('algoRow', 'algo', function (v) { state.algo = v; });
+      wire('pRow', 'p', function (v) { state.p = parseFloat(v); });
+      wire('tRow', 't', function (v) { state.target = parseFloat(v); });
+      wire('stepsRow', 'steps', function (v) { state.steps = parseFloat(v); });
+      el('resetBtn').addEventListener('click', function () {
+        state = { algo: 'shor', p: 0.001, target: 1e-12, steps: 1e9 };
+        var defaults = { algoRow: 'shor', pRow: '0.001', tRow: '1e-12', stepsRow: '1e9' };
+        Object.keys(defaults).forEach(function (rowId) {
+          var chips = el(rowId).querySelectorAll('.chip');
+          for (var i = 0; i < chips.length; i++) {
+            var attr = chips[i].getAttributeNames().filter(function (n) { return n.indexOf('data-') === 0; })[0];
+            chips[i].classList.toggle('active', chips[i].getAttribute(attr) === defaults[rowId]);
+          }
+        });
+        render();
+      });
+      render();
+    </script>
+  </body>
+</html>
