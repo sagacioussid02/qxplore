@@ -1,0 +1,289 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>Quantum Error Correction: The Bit-Flip Code — Animation</title>
+    <style>
+      :root {
+        --bg: #f6f4ef; --surface: #ffffff; --ink: #1d2430; --ink-soft: #5a6472;
+        --line: #e3ded2; --accent: #2e6f8e; --good: #3e7d4e; --bad: #b3402e; --plain: #8a7a5f;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #14161a; --surface: #1e2126; --ink: #ece9e2; --ink-soft: #a7aeb9;
+          --line: #33373f; --accent: #6db3d8; --good: #6fbf82; --bad: #e07a63; --plain: #a89a7d;
+        }
+      }
+      * { box-sizing: border-box; }
+      html, body { margin: 0; padding: 0; }
+      body {
+        background: var(--bg); color: var(--ink);
+        font-family: "Avenir Next", "Segoe UI", system-ui, -apple-system, sans-serif;
+        min-height: 100svh; display: flex; align-items: flex-start; justify-content: center;
+        padding: 24px 16px;
+      }
+      .stage {
+        width: 100%; max-width: 640px; background: var(--surface);
+        border: 1px solid var(--line); border-radius: 14px;
+        padding: 28px 26px 24px; text-align: center;
+      }
+      .caption { font-size: 15px; font-weight: 600; letter-spacing: 0.02em; color: var(--ink-soft); margin: 0 0 6px; }
+      .caption .step { color: var(--accent); font-variant-numeric: tabular-nums; }
+      .sub { font-size: 13.5px; color: var(--ink-soft); margin: 0 0 14px; line-height: 1.55; }
+      .sub b { color: var(--ink); }
+      .controls { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin: 4px 0 14px; }
+      .chip {
+        border: 1px solid var(--accent); background: transparent; color: var(--accent);
+        font: inherit; font-size: 14px; font-weight: 600; border-radius: 999px;
+        padding: 7px 13px; cursor: pointer;
+      }
+      .chip:hover { background: var(--accent); color: #fff; }
+      .chip.active { background: var(--accent); color: #fff; }
+      .chip.ghost { border-color: var(--line); color: var(--ink-soft); }
+      .chip.ghost:hover { background: var(--line); color: var(--ink); }
+      .chip.go { background: var(--accent); color: #fff; }
+      .chip.go:hover { opacity: 0.85; }
+      .chip:disabled { opacity: 0.4; cursor: default; }
+      .chip:disabled:hover { background: transparent; color: var(--accent); }
+      .state {
+        font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+        font-size: clamp(13px, 3.6vw, 16px); font-weight: 700; line-height: 1.5;
+        margin: 12px 0 2px; word-break: break-word;
+      }
+      .state-sub { font-size: 13.5px; color: var(--ink-soft); margin: 0 0 14px; line-height: 1.5; }
+      .wires { margin: 6px auto 4px; max-width: 460px; text-align: left; }
+      .wire { display: flex; align-items: center; gap: 10px; margin: 7px 0; }
+      .wire .label { font-family: ui-monospace, Menlo, monospace; font-size: 13px; width: 34px; color: var(--ink-soft); }
+      .wire .track { flex: 1; height: 2px; background: var(--line); position: relative; }
+      .wire .dot {
+        position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+        width: 34px; height: 34px; border-radius: 50%; border: 2px solid var(--accent);
+        background: var(--surface); color: var(--ink); display: flex; align-items: center; justify-content: center;
+        font-family: ui-monospace, Menlo, monospace; font-size: 14px; font-weight: 700;
+      }
+      .wire.flipped .dot { border-color: var(--bad); color: var(--bad); }
+      table { border-collapse: collapse; margin: 10px auto; font-size: 13.5px; }
+      th, td { border: 1px solid var(--line); padding: 6px 10px; }
+      th { color: var(--ink-soft); font-weight: 600; }
+      tr.hl td { background: var(--accent); color: #fff; font-weight: 700; }
+      .bars { margin: 12px auto 4px; max-width: 460px; text-align: left; }
+      .bar-row { display: flex; align-items: center; gap: 10px; margin: 6px 0; font-size: 13px; }
+      .bar-row .blabel { width: 150px; color: var(--ink-soft); }
+      .bar-row .track { flex: 1; height: 14px; background: var(--line); border-radius: 7px; overflow: hidden; }
+      .bar-row .fill { height: 100%; background: var(--accent); width: 0%; transition: width 0.3s; }
+      .bar-row .fill.bad { background: var(--bad); }
+      .bar-row .fill.good { background: var(--good); }
+      .bar-row .bval { width: 52px; font-variant-numeric: tabular-nums; font-weight: 700; }
+      input[type="range"] { width: 220px; accent-color: var(--accent); }
+      .note { font-size: 13px; color: var(--ink-soft); line-height: 1.55; margin: 10px 0 0; }
+      .note b { color: var(--ink); }
+      pre {
+        text-align: left; background: var(--bg); border: 1px solid var(--line); border-radius: 10px;
+        padding: 12px 14px; font-size: 12.5px; line-height: 1.6; overflow-x: auto; margin: 12px 0 0;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="stage">
+      <p class="caption">Bit-flip code lab — <span class="step" id="stepLabel">step 0 of 4: pick a state</span></p>
+      <p class="sub">
+        One logical qubit is spread over <b>three physical qubits</b>:
+        α|0⟩ + β|1⟩ becomes α|000⟩ + β|111⟩. A noise flip on any one qubit can then be
+        <b>found and undone</b> — without ever reading α or β.
+      </p>
+
+      <div class="controls" role="group" aria-label="Logical state">
+        <button class="chip preset active" data-preset="worked">Worked example (36% / 64%)</button>
+        <button class="chip preset" data-preset="plus">Even mix |+⟩</button>
+        <button class="chip preset" data-preset="one">|1⟩</button>
+      </div>
+
+      <div class="wires" id="wires"></div>
+      <div class="state" id="stateLine">|ψ⟩ = (3/5)|0⟩ + (4/5)|1⟩</div>
+      <p class="state-sub" id="stateNote">The bare qubit: one flip here ruins it, and there is no way to notice.</p>
+
+      <div class="controls">
+        <button class="chip go" id="encodeBtn">1 · Encode →</button>
+        <button class="chip" id="flipBtn" disabled>2 · Flip a random qubit</button>
+        <button class="chip" id="syndromeBtn" disabled>3 · Measure the syndrome</button>
+        <button class="chip" id="correctBtn" disabled>4 · Correct it</button>
+        <button class="chip ghost" id="resetBtn">Reset</button>
+      </div>
+
+      <table id="synTable" aria-label="Syndrome table">
+        <tr><th>What flipped</th><th>s₁ = q₀⊕q₁</th><th>s₂ = q₁⊕q₂</th><th>Fix</th></tr>
+        <tr data-row="none"><td>nothing</td><td>0</td><td>0</td><td>—</td></tr>
+        <tr data-row="q0"><td>qubit 0</td><td>1</td><td>0</td><td>X on q₀</td></tr>
+        <tr data-row="q1"><td>qubit 1</td><td>1</td><td>1</td><td>X on q₁</td></tr>
+        <tr data-row="q2"><td>qubit 2</td><td>0</td><td>1</td><td>X on q₂</td></tr>
+      </table>
+      <p class="note" id="synNote">The two parity checks compare neighbours. Both terms of the encoded state
+        (000 and 111) have the <b>same</b> parities, so the checks reveal <b>where the error is</b> — and nothing about α or β.</p>
+
+      <div class="bars">
+        <div class="bar-row"><span class="blabel">Bare qubit fails</span><span class="track"><span class="fill bad" id="bareBar"></span></span><span class="bval" id="bareVal">—</span></div>
+        <div class="bar-row"><span class="blabel">Coded qubit fails</span><span class="track"><span class="fill good" id="codedBar"></span></span><span class="bval" id="codedVal">—</span></div>
+      </div>
+      <p class="sub" style="margin-top:12px">Flip chance per physical qubit: <b id="pLabel">p = 0.10</b></p>
+      <input type="range" id="pSlider" min="1" max="40" value="10" />
+      <div class="controls">
+        <button class="chip go" id="runBtn">Run 1,000 noisy rounds</button>
+      </div>
+      <p class="note" id="runNote">The code only fails when <b>two or three</b> qubits flip in the same round:
+        3p²(1−p) + p³. At p = 0.10 that is 2.8%, against 10% for a bare qubit.</p>
+
+      <pre id="codePanel">// A quantum program: encode, check, correct
+use data = Qubit();          // holds α|0⟩ + β|1⟩
+use spare = Qubit[2];
+CNOT(data, spare[0]);        // spread the state:
+CNOT(data, spare[1]);        // α|000⟩ + β|111⟩
+// ... noise happens here ...
+// Syndrome: parity of each neighbour pair,
+// read into helper qubits — the data is never measured.
+// The syndrome names one qubit (see the table);
+// apply X to exactly that one to flip it back.</pre>
+    </div>
+
+    <script>
+      "use strict";
+      var PRESETS = {
+        worked: { a: 0.6, b: 0.8, label: "|ψ⟩ = (3/5)|0⟩ + (4/5)|1⟩" },
+        plus: { a: Math.SQRT1_2, b: Math.SQRT1_2, label: "|ψ⟩ = |+⟩ = (|0⟩ + |1⟩)/√2" },
+        one: { a: 0, b: 1, label: "|ψ⟩ = |1⟩" }
+      };
+      var preset = "worked";
+      var step = 0; // 0 bare, 1 encoded, 2 flipped, 3 syndrome known, 4 corrected
+      var flipped = -1; // -1 none, 0/1/2 qubit index
+      var bits = [0, 0, 0]; // the |000> branch bits; the other branch is the complement
+
+      var stepLabel = document.getElementById("stepLabel");
+      var stateLine = document.getElementById("stateLine");
+      var stateNote = document.getElementById("stateNote");
+      var wiresEl = document.getElementById("wires");
+      var encodeBtn = document.getElementById("encodeBtn");
+      var flipBtn = document.getElementById("flipBtn");
+      var syndromeBtn = document.getElementById("syndromeBtn");
+      var correctBtn = document.getElementById("correctBtn");
+      var synNote = document.getElementById("synNote");
+
+      function fmt(x) { return x.toFixed(4).replace(/0+$/, "").replace(/\.$/, ".0"); }
+      function term(a, bitsArr) {
+        if (a === 0) return null;
+        return fmt(a) + "|" + bitsArr.join("") + "⟩";
+      }
+      function stateText() {
+        var p = PRESETS[preset];
+        if (step === 0) return p.label;
+        var b0 = bits.slice();
+        var b1 = bits.map(function (x) { return 1 - x; });
+        var parts = [];
+        var t0 = term(p.a, b0); if (t0) parts.push(t0);
+        var t1 = term(p.b, b1); if (t1) parts.push(t1);
+        return "|ψ⟩ = " + parts.join(" + ");
+      }
+      function syndrome() {
+        return [bits[0] ^ bits[1], bits[1] ^ bits[2]];
+      }
+      function render() {
+        wiresEl.innerHTML = "";
+        var n = step === 0 ? 1 : 3;
+        for (var i = 0; i < n; i++) {
+          var row = document.createElement("div");
+          row.className = "wire" + (step >= 2 && flipped === i ? " flipped" : "");
+          var bit = step === 0 ? (preset === "one" ? 1 : 0) : bits[i];
+          row.innerHTML = '<span class="label">q' + i + '</span><span class="track"><span class="dot">' +
+            (step === 0 ? "ψ" : bit) + "</span></span>";
+          wiresEl.appendChild(row);
+        }
+        stateLine.textContent = stateText();
+        var labels = ["step 0 of 4: pick a state", "step 1 of 4: encoded", "step 2 of 4: noise struck",
+          "step 3 of 4: syndrome read", "step 4 of 4: corrected"];
+        stepLabel.textContent = labels[step];
+        var notes = [
+          "The bare qubit: one flip here ruins it, and there is no way to notice.",
+          "Encoded: the same information, now with company. A single flip can no longer hide.",
+          flipped === -1 ? "Lucky round: the noise flipped nothing." :
+            "Noise flipped qubit " + flipped + ". The state is wrong — but the parities know where.",
+          "", // set below
+          "Corrected: the state is exactly the one that was encoded. Nobody ever read α or β."
+        ];
+        if (step === 3) {
+          var s = syndrome();
+          notes[3] = "Syndrome s₁s₂ = " + s[0] + s[1] + " — the highlighted row names the culprit. " +
+            "The superposition survived: both branches share these parities.";
+        }
+        stateNote.textContent = notes[step];
+        encodeBtn.disabled = step !== 0;
+        flipBtn.disabled = step !== 1;
+        syndromeBtn.disabled = step !== 2;
+        correctBtn.disabled = step !== 3;
+        var rows = document.querySelectorAll("#synTable tr[data-row]");
+        rows.forEach(function (r) { r.classList.remove("hl"); });
+        if (step >= 3) {
+          var key = flipped === -1 ? "none" : "q" + flipped;
+          var el = document.querySelector('#synTable tr[data-row="' + key + '"]');
+          if (el) el.classList.add("hl");
+        }
+      }
+      document.querySelectorAll(".preset").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          document.querySelectorAll(".preset").forEach(function (b) { b.classList.remove("active"); });
+          btn.classList.add("active");
+          preset = btn.getAttribute("data-preset");
+          reset();
+        });
+      });
+      function reset() { step = 0; flipped = -1; bits = [0, 0, 0]; render(); }
+      document.getElementById("resetBtn").addEventListener("click", reset);
+      encodeBtn.addEventListener("click", function () { step = 1; bits = [0, 0, 0]; render(); });
+      flipBtn.addEventListener("click", function () {
+        flipped = Math.floor(Math.random() * 4) - 1; // -1..2, so sometimes nothing flips
+        if (flipped >= 0) bits[flipped] = 1 - bits[flipped];
+        step = 2; render();
+      });
+      syndromeBtn.addEventListener("click", function () { step = 3; render(); });
+      correctBtn.addEventListener("click", function () {
+        if (flipped >= 0) bits[flipped] = 1 - bits[flipped];
+        step = 4; render();
+      });
+
+      // --- failure-rate simulation ---
+      var pSlider = document.getElementById("pSlider");
+      var pLabel = document.getElementById("pLabel");
+      var bareBar = document.getElementById("bareBar");
+      var codedBar = document.getElementById("codedBar");
+      var bareVal = document.getElementById("bareVal");
+      var codedVal = document.getElementById("codedVal");
+      var runNote = document.getElementById("runNote");
+      function runSim() {
+        var p = Number(pSlider.value) / 100;
+        pLabel.textContent = "p = " + p.toFixed(2);
+        var rounds = 1000, bareFail = 0, codedFail = 0;
+        for (var r = 0; r < rounds; r++) {
+          if (Math.random() < p) bareFail++;
+          var flips = 0;
+          for (var q = 0; q < 3; q++) if (Math.random() < p) flips++;
+          if (flips >= 2) codedFail++;
+        }
+        var bf = bareFail / rounds, cf = codedFail / rounds;
+        bareBar.style.width = (bf * 100).toFixed(1) + "%";
+        codedBar.style.width = (cf * 100).toFixed(1) + "%";
+        bareVal.textContent = (bf * 100).toFixed(1) + "%";
+        codedVal.textContent = (cf * 100).toFixed(1) + "%";
+        var theory = 3 * p * p * (1 - p) + p * p * p;
+        runNote.innerHTML = "Over 1,000 rounds at p = " + p.toFixed(2) + ": the bare qubit failed " +
+          bareFail + " times, the coded qubit " + codedFail + " times. Theory for the code: 3p²(1−p) + p³ = " +
+          (theory * 100).toFixed(1) + "%. The code wins whenever p &lt; 0.5 — and loses above it: " +
+          "correction only helps when errors are the exception, not the rule.";
+      }
+      document.getElementById("runBtn").addEventListener("click", runSim);
+      pSlider.addEventListener("input", function () {
+        pLabel.textContent = "p = " + (Number(pSlider.value) / 100).toFixed(2);
+      });
+      render();
+    </script>
+  </body>
+</html>
