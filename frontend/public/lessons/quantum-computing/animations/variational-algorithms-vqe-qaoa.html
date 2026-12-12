@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>Variational Algorithms: VQE and QAOA — Animation</title>
+    <style>
+      :root { --bg:#f6f4ef; --surface:#ffffff; --ink:#1d2430; --ink-soft:#5a6472; --line:#e3ded2; --accent:#2e6f8e; --good:#3e7d4e; --bad:#b3402e; }
+      @media (prefers-color-scheme: dark) { :root { --bg:#14161a; --surface:#1e2126; --ink:#ece9e2; --ink-soft:#a7aeb9; --line:#33373f; --accent:#6db3d8; --good:#6fbf82; --bad:#e07a63; } }
+      * { box-sizing:border-box; } html,body{margin:0;padding:0;}
+      body { background:var(--bg); color:var(--ink); font-family:"Avenir Next","Segoe UI",system-ui,-apple-system,sans-serif; min-height:100svh; display:flex; align-items:flex-start; justify-content:center; padding:24px 16px; }
+      .stage { width:100%; max-width:640px; background:var(--surface); border:1px solid var(--line); border-radius:14px; padding:28px 26px 24px; text-align:center; }
+      .caption { font-size:15px; font-weight:600; letter-spacing:.02em; color:var(--ink-soft); margin:0 0 6px; }
+      .sub { font-size:13.5px; color:var(--ink-soft); margin:0 0 14px; line-height:1.55; } .sub b{color:var(--ink);}
+      .controls { display:flex; gap:8px; justify-content:center; flex-wrap:wrap; margin:4px 0 14px; }
+      .chip { border:1px solid var(--accent); background:transparent; color:var(--accent); font:inherit; font-size:14px; font-weight:600; border-radius:999px; padding:7px 13px; cursor:pointer; }
+      .chip:hover,.chip.active { background:var(--accent); color:#fff; }
+      .chip.ghost { border-color:var(--line); color:var(--ink-soft); } .chip.ghost:hover{ background:var(--line); color:var(--ink); }
+      .panel { border:1px solid var(--line); border-radius:10px; padding:14px 16px; margin:14px 0; text-align:left; }
+      .panel h3 { margin:0 0 8px; font-size:14px; color:var(--accent); letter-spacing:.02em; }
+      .panel p { margin:6px 0; font-size:13.5px; line-height:1.55; color:var(--ink-soft); } .panel p b{color:var(--ink);}
+      .big { font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace; font-size:clamp(14px,3.8vw,18px); font-weight:700; line-height:1.5; margin:8px 0 2px; text-align:center; }
+      .verdict { font-size:13.5px; line-height:1.55; margin:6px 0 0; text-align:center; } .verdict.good{color:var(--good);} .verdict.bad{color:var(--bad);}
+      .rows{margin:10px 0 2px;} .row{display:flex; justify-content:space-between; gap:12px; padding:5px 2px; font-size:13.5px; border-bottom:1px dashed var(--line);} .row:last-child{border-bottom:none;}
+      .row .k{color:var(--ink-soft);} .row .v{font-family:ui-monospace,Menlo,Consolas,monospace; font-weight:700; font-variant-numeric:tabular-nums; text-align:right;}
+      .lbl{font-size:12.5px; font-weight:700; letter-spacing:.04em; color:var(--ink-soft); margin:10px 0 2px;}
+      .barwrap{position:relative; height:22px; background:var(--bg); border:1px solid var(--line); border-radius:6px; margin:6px 0 2px; overflow:hidden;}
+      .bar{height:100%; background:var(--accent); transition:width .3s ease;} .bar.good{background:var(--good);} .bar.bad{background:var(--bad);}
+      .marker{position:absolute; top:0; bottom:0; width:2px; background:var(--bad);}
+      .hist{font-family:ui-monospace,Menlo,Consolas,monospace; font-size:12.5px; line-height:1.6; color:var(--ink-soft); white-space:pre-wrap; word-break:break-word;}
+      input[type=range]{width:100%; accent-color:var(--accent);}
+      code{font-family:ui-monospace,Menlo,Consolas,monospace; font-size:12.5px;}
+      pre{background:var(--bg); border:1px solid var(--line); border-radius:8px; padding:10px 12px; overflow-x:auto; font-size:12.5px; line-height:1.55; margin:8px 0 2px;}
+    </style>
+  </head>
+  <body>
+    <div class="stage">
+      <p class="caption">VARIATIONAL LAB — VQE + QAOA</p>
+      <p class="sub">Both algorithms are the <b>hybrid loop</b> from lesson 28 with a job: a parameterized circuit (the <b>ansatz</b>), a classical score measured from counts, and an <b>optimizer</b> that turns the knobs. <b>Part 1:</b> VQE hunts a molecule's ground energy — lower is better, and no score can go below the true ground energy. <b>Part 2:</b> QAOA hunts a big cut — higher is better.</p>
+
+      <div class="panel">
+        <h3>PART 1 — VQE: MINIMISE THE ENERGY</h3>
+        <p>Toy molecule model: one knob θ prepares the state, and the measured energy is <b>E(θ) = −0.65 − 0.45·cos θ + 0.30·sin θ</b>. The true ground energy is <b>−1.191</b> at θ ≈ −33.7°. The optimizer steps downhill: <b>θ ← θ − 0.9 × E′(θ)</b>, with E′(θ) = 0.45·sin θ + 0.30·cos θ estimated from measurements. Start at θ = 120°, where E = −0.165.</p>
+        <div class="big" id="vqeState">θ = 120.0° · E(θ) = −0.165</div>
+        <p class="lbl">ENERGY (BAR FILLS TOWARD THE GROUND ENERGY −1.191; RED MARK = GROUND)</p>
+        <div class="barwrap"><div class="bar" id="vqeBar" style="width:0%"></div><div class="marker" style="left:100%"></div></div>
+        <div class="rows">
+          <div class="row"><span class="k">Iteration</span><span class="v" id="vqeIter">0</span></div>
+          <div class="row"><span class="k">Gap above ground energy</span><span class="v" id="vqeGap">1.026</span></div>
+          <div class="row"><span class="k">Variational principle</span><span class="v">E(θ) ≥ −1.191, always</span></div>
+        </div>
+        <div class="controls">
+          <button class="chip" id="vqeStep">Run one iteration</button>
+          <button class="chip" id="vqeRun">Run until close (max 12)</button>
+          <button class="chip ghost" id="vqeReset">Reset</button>
+        </div>
+        <p class="verdict" id="vqeNote">Each iteration is one hybrid turn: run the circuit, measure the energy terms, let the classical optimizer move θ.</p>
+        <p class="hist" id="vqeHist"></p>
+      </div>
+
+      <div class="panel">
+        <h3>PART 2 — QAOA: MAXIMISE THE CUT</h3>
+        <p>Four towns in a ring (a square: 0–1–2–3–0). Colour each town 0 or 1; an edge is <b>cut</b> when its ends differ. The best colourings, <b>0101</b> and <b>1010</b>, cut all <b>4</b> edges; random colouring cuts 2 on average. QAOA with one round (p = 1) has two knobs, γ and β. This lab simulates the real 4-qubit state for the angles you pick.</p>
+        <p class="lbl">γ (COST ANGLE) — <span id="gammaVal">44°</span></p>
+        <input type="range" id="gammaSlider" min="0" max="180" step="1" value="44" />
+        <p class="lbl">β (MIXER ANGLE) — <span id="betaVal">22°</span></p>
+        <input type="range" id="betaSlider" min="0" max="90" step="1" value="22" />
+        <div class="big" id="qaoaState">Expected cut = 3.00 of 4 · P(optimal) = 52.6%</div>
+        <div class="rows">
+          <div class="row"><span class="k">Random guessing</span><span class="v">expected cut 2.00 · P(optimal) 12.5%</span></div>
+          <div class="row"><span class="k">Best possible</span><span class="v">cut 4 (0101 or 1010)</span></div>
+          <div class="row"><span class="k">Sampled best (this lab)</span><span class="v" id="qaoaBest">–</span></div>
+        </div>
+        <div class="controls">
+          <button class="chip" id="qaoaGood">Use the good angles (44°, 22°)</button>
+          <button class="chip" id="qaoaSample">Sample 100 shots</button>
+          <button class="chip ghost" id="qaoaReset">Reset</button>
+        </div>
+        <p class="verdict" id="qaoaNote">At the good angles the expected cut is 3.00 — the optimizer's score. It maximises the average, not any single shot; you still keep the best string you ever sampled.</p>
+        <p class="hist" id="qaoaHist"></p>
+      </div>
+
+      <div class="panel">
+        <h3>THE SHARED SHAPE</h3>
+        <pre id="codePanel">loop:
+  counts  = run ansatz(angles) for a few hundred shots
+  score   = classical score from counts   // VQE: energy (minimise)
+                                          // QAOA: cut size (maximise)
+  angles  = optimizer.update(angles, score)
+until the score stops improving</pre>
+        <p>More knobs and deeper circuits can reach better scores — and get harder to train: on large random circuits the slope flattens almost everywhere (a <b>barren plateau</b>), and device noise caps how deep the ansatz can usefully go. Variational algorithms are a bet on shallow and trainable, not a guarantee.</p>
+      </div>
+    </div>
+    <script>
+      "use strict";
+      const $ = (id) => document.getElementById(id);
+      const E0 = -0.65 - Math.sqrt(0.45 * 0.45 + 0.30 * 0.30); // -1.1908...
+      const energy = (th) => -0.65 - 0.45 * Math.cos(th) + 0.30 * Math.sin(th);
+      const grad = (th) => 0.45 * Math.sin(th) + 0.30 * Math.cos(th);
+      let th = 2 * Math.PI / 3, iter = 0; // 120 degrees
+      function renderVqe(msg) {
+        const e = energy(th);
+        $("vqeState").textContent = "θ = " + ((th * 180 / Math.PI % 360 + 360) % 360).toFixed(1) + "° · E(θ) = " + e.toFixed(3);
+        $("vqeIter").textContent = String(iter);
+        $("vqeGap").textContent = (e - E0).toFixed(3);
+        const frac = Math.max(0, Math.min(1, (energy(2 * Math.PI / 3) - e) / (energy(2 * Math.PI / 3) - E0)));
+        $("vqeBar").style.width = (frac * 100).toFixed(1) + "%";
+        $("vqeBar").className = "bar" + (e - E0 < 0.02 ? " good" : "");
+        if (msg) $("vqeNote").textContent = msg;
+      }
+      function vqeStepOnce() {
+        if (energy(th) - E0 < 0.005) { renderVqe("Already within 0.005 of the ground energy — the optimizer stops here."); return false; }
+        th = th - 0.9 * grad(th); iter += 1;
+        const e = energy(th);
+        $("vqeHist").textContent += "iter " + iter + ": θ = " + ((th * 180 / Math.PI % 360 + 360) % 360).toFixed(1) + "°, E = " + e.toFixed(3) + "\n";
+        renderVqe(e - E0 < 0.02 ? "Close: within 0.02 of the ground energy. VQE never reports below −1.191 — the variational principle forbids it; a lower reading would mean noise or too few shots, not a better molecule." : "Downhill: the measured slope moved θ to a lower energy. The quantum side only ever supplies scores; the stepping is classical.");
+        return true;
+      }
+      $("vqeStep").addEventListener("click", vqeStepOnce);
+      $("vqeRun").addEventListener("click", () => { let n = 0; while (n < 12 && vqeStepOnce()) n += 1; });
+      $("vqeReset").addEventListener("click", () => { th = 2 * Math.PI / 3; iter = 0; $("vqeHist").textContent = ""; renderVqe("Reset to the worked example: θ = 120°, E = −0.165."); });
+
+      // QAOA p=1 on the 4-cycle, exact 16-amplitude simulation.
+      const EDGES = [[0,1],[1,2],[2,3],[3,0]];
+      const cutOf = (s) => EDGES.reduce((a, [u, v]) => a + ((((s >> u) & 1) !== ((s >> v) & 1)) ? 1 : 0), 0);
+      function qaoaState(gammaDeg, betaDeg) {
+        const g = gammaDeg * Math.PI / 180, b = betaDeg * Math.PI / 180;
+        let re = new Array(16).fill(0.25), im = new Array(16).fill(0);
+        for (let s = 0; s < 16; s++) { const ph = -g * cutOf(s); const c = Math.cos(ph), sn = Math.sin(ph); const r = re[s], i = im[s]; re[s] = r * c - i * sn; im[s] = r * sn + i * c; }
+        const cb = Math.cos(b), sb = Math.sin(b);
+        for (let q = 0; q < 4; q++) {
+          const nr = re.slice(), ni = im.slice();
+          for (let s = 0; s < 16; s++) if (!((s >> q) & 1)) { const t = s | (1 << q);
+            nr[s] = cb * re[s] + sb * im[t]; ni[s] = cb * im[s] - sb * re[t];
+            nr[t] = cb * re[t] + sb * im[s]; ni[t] = cb * im[t] - sb * re[s]; }
+          re = nr; im = ni;
+        }
+        return re.map((r, s) => r * r + im[s] * im[s]);
+      }
+      let bestSample = -1;
+      function renderQaoa(msg) {
+        const gv = Number($("gammaSlider").value), bv = Number($("betaSlider").value);
+        $("gammaVal").textContent = gv + "°"; $("betaVal").textContent = bv + "°";
+        const probs = qaoaState(gv, bv);
+        let exp = 0, pOpt = 0;
+        for (let s = 0; s < 16; s++) { exp += probs[s] * cutOf(s); if (cutOf(s) === 4) pOpt += probs[s]; }
+        $("qaoaState").textContent = "Expected cut = " + exp.toFixed(2) + " of 4 · P(optimal) = " + (pOpt * 100).toFixed(1) + "%";
+        if (msg) $("qaoaNote").textContent = msg;
+        return probs;
+      }
+      $("gammaSlider").addEventListener("input", () => renderQaoa());
+      $("betaSlider").addEventListener("input", () => renderQaoa());
+      $("qaoaGood").addEventListener("click", () => { $("gammaSlider").value = "44"; $("betaSlider").value = "22"; renderQaoa("Good angles loaded: expected cut 3.00, and over half of all shots land on an optimal colouring."); });
+      $("qaoaSample").addEventListener("click", () => {
+        const probs = renderQaoa(); const counts = {};
+        for (let i = 0; i < 100; i++) { let x = Math.random(), s = 0; while (x > probs[s]) { x -= probs[s]; s += 1; } const key = s.toString(2).padStart(4, "0"); counts[key] = (counts[key] || 0) + 1; if (cutOf(s) > bestSample) bestSample = cutOf(s); }
+        const top = Object.entries(counts).sort((a, b2) => b2[1] - a[1]).slice(0, 4).map(([k, v]) => k + " ×" + v + " (cut " + cutOf(parseInt(k, 2)) + ")").join(" · ");
+        $("qaoaBest").textContent = bestSample < 0 ? "–" : "cut " + bestSample + " of 4";
+        $("qaoaHist").textContent = "100 shots: " + top;
+        renderQaoa(bestSample === 4 ? "An optimal colouring appeared in the samples — in practice you keep the best string seen, even though the optimizer was only chasing the average." : "No optimal colouring in this batch — at weaker angles that is normal; better angles raise its share of the shots.");
+      });
+      $("qaoaReset").addEventListener("click", () => { bestSample = -1; $("qaoaBest").textContent = "–"; $("qaoaHist").textContent = ""; $("gammaSlider").value = "44"; $("betaSlider").value = "22"; renderQaoa("Reset to the good angles (44°, 22°)."); });
+      renderVqe(); renderQaoa();
+    </script>
+  </body>
+</html>
