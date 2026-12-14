@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>Formulating Optimization Problems: QUBO and Ising Models — Animation</title>
+    <style>
+      :root { --bg:#f6f4ef; --surface:#ffffff; --ink:#1d2430; --ink-soft:#5a6472; --line:#e3ded2; --accent:#2e6f8e; --good:#3e7d4e; --bad:#b3402e; }
+      @media (prefers-color-scheme: dark) { :root { --bg:#14161a; --surface:#1e2126; --ink:#ece9e2; --ink-soft:#a7aeb9; --line:#33373f; --accent:#6db3d8; --good:#6fbf82; --bad:#e07a63; } }
+      * { box-sizing:border-box; } html,body{margin:0;padding:0;}
+      body { background:var(--bg); color:var(--ink); font-family:"Avenir Next","Segoe UI",system-ui,-apple-system,sans-serif; min-height:100svh; display:flex; align-items:flex-start; justify-content:center; padding:24px 16px; }
+      .stage { width:100%; max-width:640px; background:var(--surface); border:1px solid var(--line); border-radius:14px; padding:28px 26px 24px; text-align:center; }
+      .caption { font-size:15px; font-weight:600; letter-spacing:.02em; color:var(--ink-soft); margin:0 0 6px; }
+      .sub { font-size:13.5px; color:var(--ink-soft); margin:0 0 14px; line-height:1.55; } .sub b{color:var(--ink);}
+      .controls { display:flex; gap:8px; justify-content:center; flex-wrap:wrap; margin:4px 0 14px; }
+      .chip { border:1px solid var(--accent); background:transparent; color:var(--accent); font:inherit; font-size:14px; font-weight:600; border-radius:999px; padding:7px 13px; cursor:pointer; }
+      .chip:hover,.chip.active { background:var(--accent); color:#fff; }
+      .chip.ghost { border-color:var(--line); color:var(--ink-soft); } .chip.ghost:hover{ background:var(--line); color:var(--ink); }
+      .panel { border:1px solid var(--line); border-radius:10px; padding:14px 16px; margin:14px 0; text-align:left; }
+      .panel h3 { margin:0 0 8px; font-size:14px; color:var(--accent); letter-spacing:.02em; }
+      .panel p { margin:6px 0; font-size:13.5px; line-height:1.55; color:var(--ink-soft); } .panel p b{color:var(--ink);}
+      .big { font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace; font-size:clamp(14px,3.8vw,18px); font-weight:700; line-height:1.5; margin:8px 0 2px; text-align:center; }
+      .verdict { font-size:13.5px; line-height:1.55; margin:6px 0 0; text-align:center; } .verdict.good{color:var(--good);} .verdict.bad{color:var(--bad);}
+      .rows{margin:10px 0 2px;} .row{display:flex; justify-content:space-between; gap:12px; padding:5px 2px; font-size:13.5px; border-bottom:1px dashed var(--line);} .row:last-child{border-bottom:none;}
+      .row .k{color:var(--ink-soft);} .row .v{font-family:ui-monospace,Menlo,Consolas,monospace; font-weight:700; font-variant-numeric:tabular-nums; text-align:right;}
+      .row.best .k,.row.best .v{color:var(--good);}
+      .row.viol .k,.row.viol .v{color:var(--bad);}
+      .hist{font-family:ui-monospace,Menlo,Consolas,monospace; font-size:12.5px; line-height:1.6; color:var(--ink-soft); white-space:pre-wrap; word-break:break-word;}
+      code{font-family:ui-monospace,Menlo,Consolas,monospace; font-size:12.5px;}
+      pre{background:var(--bg); border:1px solid var(--line); border-radius:8px; padding:10px 12px; overflow-x:auto; font-size:12.5px; line-height:1.55; margin:8px 0 2px;}
+    </style>
+  </head>
+  <body>
+    <div class="stage">
+      <p class="caption">QUBO LAB — WRITE THE PROBLEM AS AN ENERGY</p>
+      <p class="sub">A <b>QUBO</b> problem is one energy formula over bits: diagonal terms price each choice alone, pair terms price choices together, and the <b>lowest energy wins</b>. An <b>Ising model</b> is the same formula over spins (−1/+1). Optimizers — quantum, quantum-inspired, and plain classical — all read this one shared format.</p>
+
+      <div class="panel">
+        <h3>PART 1 — THE WORKED EXAMPLE: THREE CHOICES</h3>
+        <p>Energy <b>E(a,b,c) = −2a − 3b − c + 5ab − 2bc</b>. The negative diagonal terms reward switching a choice on; the <b>+5ab</b> term says a and b clash; the <b>−2bc</b> term says b and c work well together. Toggle the bits and watch the energy — then enumerate all 8 assignments.</p>
+        <div class="controls">
+          <button class="chip" id="tglA">a = 0</button>
+          <button class="chip" id="tglB">b = 1</button>
+          <button class="chip" id="tglC">c = 1</button>
+        </div>
+        <div class="big" id="quboState">a b c = 0 1 1 · E = −6</div>
+        <div class="rows">
+          <div class="row"><span class="k">Alone terms (−2a − 3b − c)</span><span class="v" id="linVal">−4</span></div>
+          <div class="row"><span class="k">Pair terms (+5ab − 2bc)</span><span class="v" id="pairVal">−2</span></div>
+          <div class="row"><span class="k">Total energy (lowest wins)</span><span class="v" id="totVal">−6</span></div>
+        </div>
+        <div class="controls">
+          <button class="chip" id="enumBtn">Enumerate all 8 assignments</button>
+          <button class="chip ghost" id="quboReset">Reset to the best (0 1 1)</button>
+        </div>
+        <p class="verdict good" id="quboNote">This is the optimum: b and c on together collect −3 − 1 − 2 = −6, and switching a on too would add the +5 clash.</p>
+        <div class="rows" id="enumRows"></div>
+      </div>
+
+      <div class="panel">
+        <h3>PART 2 — RULES BECOME PENALTIES</h3>
+        <p>A rule like <b>exactly one of a, b</b> becomes a penalty term <b>P·(a + b − 1)²</b>: it costs 0 when the rule holds and P when it breaks. The base problem here rewards switching both on (<b>E = −2a − 2b</b>), so a too-small P loses. Pick P and see who wins.</p>
+        <div class="controls">
+          <button class="chip" id="p1">P = 1</button>
+          <button class="chip" id="p2">P = 2</button>
+          <button class="chip active" id="p3">P = 3</button>
+          <button class="chip" id="p10">P = 10</button>
+        </div>
+        <div class="rows" id="penRows"></div>
+        <p class="verdict" id="penNote"></p>
+        <p>The penalty must beat the <b>gain from breaking the rule</b> — here switching both on gains 2 over the best legal answer, so P must be <b>more than 2</b>. Too small and the optimizer happily breaks the rule; far too large and the real costs drown in penalty noise.</p>
+      </div>
+
+      <div class="panel">
+        <h3>PART 3 — THE SAME PROBLEM AS AN ISING MODEL</h3>
+        <p>Replace each bit by a spin: <b>s = 2x − 1</b> (bit 0 → spin −1, bit 1 → spin +1). Take the small QUBO <b>E = −2a − 2b + 3ab</b>. Expanding the substitution gives the Ising form <b>H = 0.75·s<sub>a</sub>s<sub>b</sub> − 0.25·s<sub>a</sub> − 0.25·s<sub>b</sub> − 1.25</b> — different numbers, a constant shift, and <b>exactly the same energy</b> for every assignment. Toggle and check.</p>
+        <div class="controls">
+          <button class="chip" id="tglIA">a = 1 (s = +1)</button>
+          <button class="chip" id="tglIB">b = 0 (s = −1)</button>
+        </div>
+        <div class="rows">
+          <div class="row"><span class="k">QUBO energy E(a,b)</span><span class="v" id="quboVal">−2</span></div>
+          <div class="row"><span class="k">Ising energy H(s<sub>a</sub>, s<sub>b</sub>)</span><span class="v" id="isingVal">−2</span></div>
+          <div class="row"><span class="k">Same winner, either language</span><span class="v">a b = 0 1 or 1 0, E = −2</span></div>
+        </div>
+        <p class="verdict" id="isingNote">Same energy, as promised — QUBO and Ising are two spellings of one problem, which is why one optimizer can serve both.</p>
+        <pre>// the shared input format, in words
+energy = sum over i of    Q[i][i] * x[i]          // alone terms
+       + sum over i&lt;j of Q[i][j] * x[i] * x[j]    // pair terms
+// constraints enter as penalty terms; the solver's
+// whole job is: return the bits with the lowest energy</pre>
+      </div>
+    </div>
+    <script>
+      "use strict";
+      const $ = (id) => document.getElementById(id);
+      // Part 1
+      let a = 0, b = 1, c = 1;
+      const quboE = (x, y, z) => -2 * x - 3 * y - 1 * z + 5 * x * y - 2 * y * z;
+      function renderQubo(msg) {
+        $("tglA").textContent = "a = " + a; $("tglB").textContent = "b = " + b; $("tglC").textContent = "c = " + c;
+        $("tglA").className = "chip" + (a ? " active" : ""); $("tglB").className = "chip" + (b ? " active" : ""); $("tglC").className = "chip" + (c ? " active" : "");
+        const lin = -2 * a - 3 * b - 1 * c, pair = 5 * a * b - 2 * b * c, tot = lin + pair;
+        $("quboState").textContent = "a b c = " + a + " " + b + " " + c + " · E = " + tot;
+        $("linVal").textContent = String(lin); $("pairVal").textContent = String(pair); $("totVal").textContent = String(tot);
+        const note = $("quboNote");
+        if (msg) { note.textContent = msg; note.className = "verdict" + (tot === -6 ? " good" : ""); }
+      }
+      function toggle(which) {
+        if (which === "a") a = 1 - a; if (which === "b") b = 1 - b; if (which === "c") c = 1 - c;
+        const tot = quboE(a, b, c);
+        renderQubo(tot === -6 ? "This is the optimum: b and c on together collect −3 − 1 − 2 = −6, and switching a on too would add the +5 clash." : "Energy " + tot + ". The best assignment is 0 1 1 at −6 — keep toggling, or enumerate all 8 below.");
+      }
+      $("tglA").addEventListener("click", () => toggle("a"));
+      $("tglB").addEventListener("click", () => toggle("b"));
+      $("tglC").addEventListener("click", () => toggle("c"));
+      $("enumBtn").addEventListener("click", () => {
+        let html = "";
+        for (let x = 0; x <= 1; x++) for (let y = 0; y <= 1; y++) for (let z = 0; z <= 1; z++) {
+          const e = quboE(x, y, z);
+          html += '<div class="row' + (e === -6 ? " best" : "") + '"><span class="k">' + x + " " + y + " " + z + (e === -6 ? " — the winner" : "") + '</span><span class="v">E = ' + e + "</span></div>";
+        }
+        $("enumRows").innerHTML = html;
+        renderQubo("All 8 energies listed below the buttons: the lowest is −6 at 0 1 1, and it is unique. With 3 bits you can enumerate; with 300 bits there are 2^300 assignments — that is why solvers exist.");
+      });
+      $("quboReset").addEventListener("click", () => { a = 0; b = 1; c = 1; $("enumRows").innerHTML = ""; renderQubo("This is the optimum: b and c on together collect −3 − 1 − 2 = −6, and switching a on too would add the +5 clash."); });
+      // Part 2
+      let P = 3;
+      function renderPen() {
+        [1, 2, 3, 10].forEach((p) => { $("p" + p).className = "chip" + (p === P ? " active" : ""); });
+        let html = "", bestE = Infinity, bestViol = false;
+        const vals = [];
+        for (let x = 0; x <= 1; x++) for (let y = 0; y <= 1; y++) {
+          const e = -2 * x - 2 * y + P * Math.pow(x + y - 1, 2); const viol = (x + y !== 1);
+          vals.push([x, y, e, viol]); if (e < bestE) { bestE = e; bestViol = viol; }
+        }
+        vals.forEach(([x, y, e, viol]) => {
+          html += '<div class="row' + (viol ? " viol" : " best") + '"><span class="k">a b = ' + x + " " + y + (viol ? " — breaks the rule" : " — legal") + '</span><span class="v">E = ' + e + "</span></div>";
+        });
+        $("penRows").innerHTML = html;
+        const note = $("penNote");
+        if (bestViol) { note.textContent = "P = " + P + ": the winner breaks the rule — violating gains more than the penalty costs. Raise P."; note.className = "verdict bad"; }
+        else if (P === 2) { note.textContent = "P = 2: a tie at −2 between legal answers and the rule-breaking 1 1 — a tie is not enforcement. P must be strictly more than the gain, 2."; note.className = "verdict bad"; }
+        else { note.textContent = "P = " + P + ": the winners (0 1 and 1 0, E = −2) obey the rule. The penalty beats the gain from breaking it."; note.className = "verdict good"; }
+      }
+      [1, 2, 3, 10].forEach((p) => { $("p" + p).addEventListener("click", () => { P = p; renderPen(); }); });
+      // Part 3
+      let ia = 1, ib = 0;
+      function renderIsing() {
+        $("tglIA").textContent = "a = " + ia + " (s = " + (ia ? "+1" : "−1") + ")"; $("tglIB").textContent = "b = " + ib + " (s = " + (ib ? "+1" : "−1") + ")";
+        $("tglIA").className = "chip" + (ia ? " active" : ""); $("tglIB").className = "chip" + (ib ? " active" : "");
+        const q = -2 * ia - 2 * ib + 3 * ia * ib;
+        const sa = 2 * ia - 1, sb = 2 * ib - 1;
+        const h = 0.75 * sa * sb - 0.25 * sa - 0.25 * sb - 1.25;
+        $("quboVal").textContent = String(q); $("isingVal").textContent = String(h);
+        $("isingNote").textContent = "Same energy (" + q + "), as promised — QUBO and Ising are two spellings of one problem, which is why one optimizer can serve both.";
+      }
+      $("tglIA").addEventListener("click", () => { ia = 1 - ia; renderIsing(); });
+      $("tglIB").addEventListener("click", () => { ib = 1 - ib; renderIsing(); });
+      renderQubo(); renderPen(); renderIsing();
+    </script>
+  </body>
+</html>

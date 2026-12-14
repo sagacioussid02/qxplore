@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>Hybrid Quantum Computing and Sessions — Animation</title>
+    <style>
+      :root {
+        --bg: #f6f4ef; --surface: #ffffff; --ink: #1d2430; --ink-soft: #5a6472;
+        --line: #e3ded2; --accent: #2e6f8e; --good: #3e7d4e; --bad: #b3402e; --plain: #8a7a5f;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #14161a; --surface: #1e2126; --ink: #ece9e2; --ink-soft: #a7aeb9;
+          --line: #33373f; --accent: #6db3d8; --good: #6fbf82; --bad: #e07a63; --plain: #a89a7d;
+        }
+      }
+      * { box-sizing: border-box; }
+      html, body { margin: 0; padding: 0; }
+      body {
+        background: var(--bg); color: var(--ink);
+        font-family: "Avenir Next", "Segoe UI", system-ui, -apple-system, sans-serif;
+        min-height: 100svh; display: flex; align-items: flex-start; justify-content: center;
+        padding: 24px 16px;
+      }
+      .stage {
+        width: 100%; max-width: 640px; background: var(--surface);
+        border: 1px solid var(--line); border-radius: 14px;
+        padding: 28px 26px 24px; text-align: center;
+      }
+      .caption { font-size: 15px; font-weight: 600; letter-spacing: 0.02em; color: var(--ink-soft); margin: 0 0 6px; }
+      .sub { font-size: 13.5px; color: var(--ink-soft); margin: 0 0 14px; line-height: 1.55; }
+      .sub b { color: var(--ink); }
+      .controls { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin: 4px 0 14px; }
+      .chip {
+        border: 1px solid var(--accent); background: transparent; color: var(--accent);
+        font: inherit; font-size: 14px; font-weight: 600; border-radius: 999px;
+        padding: 7px 13px; cursor: pointer;
+      }
+      .chip:hover { background: var(--accent); color: #fff; }
+      .chip.active { background: var(--accent); color: #fff; }
+      .chip.ghost { border-color: var(--line); color: var(--ink-soft); }
+      .chip.ghost:hover { background: var(--line); color: var(--ink); }
+      .panel {
+        border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px;
+        margin: 14px 0; text-align: left;
+      }
+      .panel h3 { margin: 0 0 8px; font-size: 14px; color: var(--accent); letter-spacing: 0.02em; }
+      .panel p { margin: 6px 0; font-size: 13.5px; line-height: 1.55; color: var(--ink-soft); }
+      .panel p b { color: var(--ink); }
+      .big {
+        font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+        font-size: clamp(15px, 4vw, 19px); font-weight: 700; line-height: 1.5; margin: 8px 0 2px;
+        text-align: center;
+      }
+      .verdict { font-size: 13.5px; line-height: 1.55; margin: 6px 0 0; text-align: center; }
+      .verdict.good { color: var(--good); }
+      .verdict.bad { color: var(--bad); }
+      .note { font-size: 13px; color: var(--ink-soft); line-height: 1.55; margin: 8px 0 0; }
+      .note b { color: var(--ink); }
+      .rows { margin: 10px 0 2px; }
+      .row { display: flex; justify-content: space-between; gap: 12px; padding: 5px 2px; font-size: 13.5px; border-bottom: 1px dashed var(--line); }
+      .row:last-child { border-bottom: none; }
+      .row .k { color: var(--ink-soft); }
+      .row .v { font-family: ui-monospace, Menlo, Consolas, monospace; font-weight: 700; font-variant-numeric: tabular-nums; text-align: right; }
+      .lbl { font-size: 12.5px; font-weight: 700; letter-spacing: 0.04em; color: var(--ink-soft); margin: 10px 0 2px; }
+      .barwrap { position: relative; height: 22px; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; margin: 6px 0 2px; overflow: hidden; }
+      .bar { height: 100%; background: var(--accent); transition: width 0.3s ease; }
+      .bar.good { background: var(--good); }
+      .bar.bad { background: var(--bad); }
+      .marker { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--bad); }
+      .hist { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12.5px; line-height: 1.6; color: var(--ink-soft); white-space: pre-wrap; word-break: break-word; }
+      code { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12.5px; }
+      pre { background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; overflow-x: auto; font-size: 12.5px; line-height: 1.55; margin: 8px 0 2px; }
+    </style>
+  </head>
+  <body>
+    <div class="stage">
+      <p class="caption">HYBRID LOOP LAB</p>
+      <p class="sub">
+        A <b>hybrid</b> program is a loop split across two machines: the quantum
+        device runs a short circuit and returns counts; the classical computer
+        reads them and decides what to run next. <b>Part 1:</b> run the loop.
+        <b>Part 2:</b> see why the loop needs a <b>session</b>.
+      </p>
+
+      <div class="panel">
+        <h3>PART 1 — THE LOOP: TUNE ONE ANGLE</h3>
+        <p>
+          The quantum job is tiny: turn one qubit by an angle θ
+          (<code>Ry(θ)</code>), then measure. It lands on 1 with probability
+          <b>P(1) = sin²(θ/2)</b>. The classical job is the thinking: compare the
+          measured P(1) with the target <b>0.75</b> and nudge θ by
+          <b>θ ← θ + 2 × (0.75 − P̂)</b>. Neither side can do the other's half —
+          the device cannot store or reason, and the laptop cannot be a qubit.
+        </p>
+        <div class="big" id="stateOut">θ = 0.400 rad · true P(1) = 0.0395</div>
+        <p class="lbl">MEASURED P(1) FROM 200 SHOTS (RED MARK = TARGET 0.75)</p>
+        <div class="barwrap"><div class="bar" id="pBar" style="width:0%"></div><div class="marker" style="left:75%"></div></div>
+        <div class="rows">
+          <div class="row"><span class="k">Iteration</span><span class="v" id="iterOut">0</span></div>
+          <div class="row"><span class="k">Last measured P̂(1)</span><span class="v" id="phatOut">–</span></div>
+          <div class="row"><span class="k">Exact angle for the target, θ*</span><span class="v">2.094 rad (120°)</span></div>
+        </div>
+        <div class="controls">
+          <button class="chip" id="stepBtn">Run one iteration</button>
+          <button class="chip" id="runBtn">Run until close (max 12)</button>
+          <button class="chip ghost" id="resetBtn">Reset</button>
+        </div>
+        <p class="verdict" id="loopNote">Start: θ = 0.400 rad — the worked example from the lesson. Four exact steps land on θ ≈ 2.094; sampling noise may take one or two more.</p>
+        <p class="hist" id="histOut"></p>
+      </div>
+
+      <div class="panel">
+        <h3>PART 2 — WHY THE LOOP NEEDS A SESSION</h3>
+        <p>
+          Every iteration above is a separate hardware job (lesson 26) — and a
+          separate trip through the <b>queue</b>, unless the jobs run inside one
+          <b>session</b>: a held window on the device where your loop's jobs go
+          back-to-back. Price both ways. Each iteration's actual work — quantum
+          run plus classical update — takes <b>6 seconds</b>.
+        </p>
+        <p class="lbl">ITERATIONS IN THE LOOP</p>
+        <div class="controls" id="iterRow">
+          <button class="chip" data-it="10">10</button>
+          <button class="chip active" data-it="25">25</button>
+          <button class="chip" data-it="50">50</button>
+        </div>
+        <p class="lbl">QUEUE WAIT PER JOB</p>
+        <div class="controls" id="qRow">
+          <button class="chip" data-q="1">1 min</button>
+          <button class="chip active" data-q="4">4 min</button>
+          <button class="chip" data-q="10">10 min</button>
+        </div>
+        <div class="rows">
+          <div class="row"><span class="k">Separate jobs: iterations × (queue + work)</span><span class="v" id="noSessOut">–</span></div>
+          <div class="row"><span class="k">One session: queue once + iterations × work</span><span class="v" id="sessOut">–</span></div>
+          <div class="row"><span class="k">Time saved</span><span class="v" id="saveOut">–</span></div>
+        </div>
+        <p class="lbl">SEPARATE JOBS (TOP) VS ONE SESSION (BOTTOM)</p>
+        <div class="barwrap"><div class="bar bad" id="noBar" style="width:100%"></div></div>
+        <div class="barwrap"><div class="bar good" id="sessBar" style="width:4%"></div></div>
+        <p class="note">
+          A session is not free magic: it holds the device for your loop, so
+          platforms cap its length, and time your classical side spends
+          thinking is time the device sits idle inside your window. Sessions
+          pay when the loop is tight and the iterations are many — exactly
+          the shape of near-term algorithms.
+        </p>
+      </div>
+
+      <div class="panel">
+        <h3>THE SHAPE OF EVERY HYBRID PROGRAM</h3>
+        <pre><code>open a session on the target
+θ = 0.4                        // classical: pick a start
+repeat:
+    counts = run circuit(θ) for 200 shots   // quantum: one short job
+    p̂ = counts[1] / 200                     // classical: read the answer
+    θ = θ + 2 × (0.75 − p̂)                  // classical: decide the next try
+until p̂ is close enough to 0.75
+close the session</code></pre>
+        <p class="note">
+          Swap “tune one angle” for “estimate a molecule's energy” or “pick a
+          better schedule” and the shape is unchanged: <b>short quantum jobs
+          inside a classical loop</b>, because today's qubits cannot stay
+          coherent long enough — and cannot store a program's worth of state —
+          to do the thinking themselves.
+        </p>
+      </div>
+    </div>
+    <script>
+      "use strict";
+      const $ = (id) => document.getElementById(id);
+      const TARGET = 0.75, SHOTS = 200, WORK_S = 6;
+      let theta = 0.4, iter = 0, lastP = null, hist = [];
+      const trueP = (t) => { const s = Math.sin(t / 2); return s * s; };
+      function sample(p) { let c = 0; for (let i = 0; i < SHOTS; i++) if (Math.random() < p) c++; return c / SHOTS; }
+      function render() {
+        $("stateOut").textContent = "θ = " + theta.toFixed(3) + " rad · true P(1) = " + trueP(theta).toFixed(4);
+        $("iterOut").textContent = String(iter);
+        $("phatOut").textContent = lastP === null ? "–" : lastP.toFixed(3);
+        $("pBar").style.width = (lastP === null ? 0 : lastP * 100) + "%";
+        $("pBar").className = "bar" + (lastP !== null && Math.abs(lastP - TARGET) < 0.05 ? " good" : "");
+        $("histOut").textContent = hist.join("\n");
+      }
+      function step() {
+        if (iter >= 30) { $("loopNote").textContent = "Thirty iterations is plenty — reset and try again."; $("loopNote").className = "verdict bad"; return; }
+        const phat = sample(trueP(theta));
+        const before = theta;
+        theta = Math.min(Math.PI, Math.max(0, theta + 2 * (TARGET - phat)));
+        iter++; lastP = phat;
+        hist.push("iter " + iter + ": θ=" + before.toFixed(3) + " → P̂=" + phat.toFixed(3) + " → θ=" + theta.toFixed(3));
+        const close = Math.abs(phat - TARGET) < 0.05;
+        $("loopNote").textContent = close
+          ? "Close: measured P̂ is within 0.05 of the target. The exact answer is θ* = 2.094 rad — the loop found it by measuring, never by being told."
+          : "The classical side nudged θ " + (theta >= before ? "up" : "down") + " by 2 × (0.75 − " + phat.toFixed(3) + "). Run another iteration.";
+        $("loopNote").className = "verdict" + (close ? " good" : "");
+        render();
+      }
+      function runAll() { let n = 0; while (n < 12 && !(lastP !== null && Math.abs(lastP - TARGET) < 0.05)) { step(); n++; } }
+      function reset() { theta = 0.4; iter = 0; lastP = null; hist = []; $("loopNote").textContent = "Start: θ = 0.400 rad — the worked example from the lesson. Four exact steps land on θ ≈ 2.094; sampling noise may take one or two more."; $("loopNote").className = "verdict"; render(); }
+      $("stepBtn").addEventListener("click", step);
+      $("runBtn").addEventListener("click", runAll);
+      $("resetBtn").addEventListener("click", reset);
+
+      let iters = 25, qMin = 4;
+      function fmtT(s) { return s >= 3600 ? (s / 3600).toFixed(1) + " h" : s >= 60 ? (s / 60).toFixed(1) + " min" : s + " s"; }
+      function renderTiming() {
+        const noSess = iters * (qMin * 60 + WORK_S);
+        const sess = qMin * 60 + iters * WORK_S;
+        $("noSessOut").textContent = fmtT(noSess) + " (" + noSess.toLocaleString() + " s)";
+        $("sessOut").textContent = fmtT(sess) + " (" + sess.toLocaleString() + " s)";
+        $("saveOut").textContent = fmtT(noSess - sess) + " — about " + (noSess / sess).toFixed(1) + "× faster";
+        $("noBar").style.width = "100%";
+        $("sessBar").style.width = Math.max(2, (sess / noSess) * 100) + "%";
+      }
+      function wire(rowId, attr, set) {
+        $(rowId).addEventListener("click", (e) => {
+          const b = e.target.closest("button[data-" + attr + "]"); if (!b) return;
+          set(parseFloat(b.getAttribute("data-" + attr)));
+          for (const x of $(rowId).querySelectorAll("button")) x.classList.toggle("active", x === b);
+          renderTiming();
+        });
+      }
+      wire("iterRow", "it", (v) => { iters = v; });
+      wire("qRow", "q", (v) => { qMin = v; });
+      render(); renderTiming();
+    </script>
+  </body>
+</html>
