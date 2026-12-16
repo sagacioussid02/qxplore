@@ -106,6 +106,9 @@ const LESSONS = [
     title: 'Multi-Qubit Systems and Joint Measurement',
     intro:
       'One qubit holds a mix of two outcomes, 0 and 1. Two qubits hold a mix of four: 00, 01, 10 and 11. The register is written as one state with four amplitudes — one for each outcome — and the probabilities, the squares of the amplitudes, always add to 1. Three qubits need eight amplitudes, four need sixteen, and ten need 1,024: the number of outcomes doubles with every qubit you add, 2^n in total. That is the whole reason a quantum computer can hold so much at once — and also why simulating one on a classical computer gets hard so fast. If the two qubits are independent, the joint state is just the product of the two single-qubit states — the tensor product, written ⊗. Each qubit keeps its own mix, and the joint probabilities multiply: a 50/50 qubit next to a certain-0 qubit gives 00 half the time and 10 half the time, never 01 or 11. Measuring the register reads out a whole bitstring at once. But you can also measure just one qubit of the register — a partial measurement. That collapses only the qubit you read; the other one survives, re-weighted to the outcomes that are still possible. And a measurement is a question you choose: each qubit can be read in the Z basis (0 vs 1), the X basis (+ vs −), or the Y basis — the three Pauli bases — and a joint measurement can ask about a combination, like whether the two bits agree (Z⊗Z, the parity). Worked example: put the first qubit in |+⟩ and the second in |0⟩. The joint state is |+⟩⊗|0⟩ = (|00⟩ + |10⟩)/√2. Measure the whole register and you get 00 with probability 50% and 10 with probability 50%; 01 and 11 never appear, because the second qubit is certain 0. Measure only the first qubit and get 1: the second qubit is still |0⟩ — reading one independent qubit leaves the other untouched. Not every two-qubit state splits into a product like this one — the ones that do not are entangled, and that is the next lesson.',
+    part2: 'Part 2 — Build with Qiskit · Enrichment (Diagnostic + the linear algebra that actually matters): Part 1 taught the pieces separately — tensor products here, gates as unitary moves in lesson 6, measurement math in lessons 2 and 7. The diagnostic skill is using them together as a three-point check on any state or circuit you are handed: (1) do the probabilities sum to 1, (2) is every gate unitary — U†U = I, so it preserves that sum, and (3) does the state factor — a₀₀·a₁₁ = a₀₁·a₁₀ for a product state, and any mismatch is entanglement. Second worked example: take qubit A at θ = 60°, so A = (√3/2)|0⟩ + (1/2)|1⟩, and qubit B in |0⟩. The tensor product is (√3/2)|00⟩ + (1/2)|10⟩ — probabilities 75% and 25%, sum 1, and the product test holds: (√3/2)(0) = (0)(1/2) on the two sides that matter, so the pair still factors. Now apply a CNOT (A controls B): |10⟩ becomes |11⟩, giving (√3/2)|00⟩ + (1/2)|11⟩. The probabilities are still 75% / 25% and still sum to 1 — CNOT is unitary, so it cannot break the sum — but the product test now fails: a₀₀·a₁₁ = (√3/2)(1/2) ≈ 0.433 while a₀₁·a₁₀ = 0. No product of two single-qubit states can do that, so the pair is entangled. Same probabilities, different kind of state — and only the algebra, not a measurement tally, tells you which.',
+    lab: "from qiskit import QuantumCircuit\nfrom qiskit.quantum_info import Statevector, Operator\nimport numpy as np\n\nqc = QuantumCircuit(2)\nqc.ry(np.radians(60), 0)   # qubit A: (sqrt(3)/2)|0> + (1/2)|1>\nqc.cx(0, 1)                # CNOT: A controls B\nsv = Statevector.from_instruction(qc)\nprint(sv.data)             # [0.866+0j, 0j, 0j, 0.5+0j]\nprint(sv.probabilities_dict())  # {'00': 0.75, '11': 0.25}\n# Diagnostic checks: probabilities sum to 1, CNOT is unitary\nprint(sum(sv.probabilities()) )  # 1.0\nprint(Operator(qc).data.conj().T @ Operator(qc).data)  # identity",
+    realWorld: 'Where this is used: the three-point diagnostic is how you debug real circuits and audit real claims. A simulator printout that does not sum to 1, a "gate" that is not unitary, or a supposedly entangled state that factors are each a bug or a broken claim you can catch in minutes, before any hardware time is spent. When NOT to use quantum-style hand algebra: the state vector doubles with every qubit — around 30 qubits it no longer fits on a laptop (lesson 25), so for large systems you stop checking amplitudes and switch to counts, benchmarks, and error rates instead. The diagnostic scales down, not up: use it on small, verifiable pieces, and demand the same small-piece proof from anyone selling a large one.',
     animation: '/lessons/quantum-computing/animations/multi-qubit-systems.html',
     check: {
       question:
@@ -488,6 +491,12 @@ export default function QuantumComputingPage() {
         </div>
         <h1 className="text-4xl font-mono font-bold text-quantum-cyan mt-1">{lesson.title}</h1>
         <p className="mt-3 text-gray-300 max-w-2xl">{lesson.intro}</p>
+        {lesson.part2 ? (
+          <div className="card-quantum p-5 mt-4 max-w-2xl">
+            <div className="text-sm font-mono font-bold text-quantum-cyan">Part 2 — Build with Qiskit</div>
+            <p className="text-gray-300 mt-2">{lesson.part2}</p>
+          </div>
+        ) : null}
       </div>
       <div className="card-quantum overflow-hidden">
         <iframe
@@ -498,6 +507,18 @@ export default function QuantumComputingPage() {
           sandbox="allow-scripts"
         />
       </div>
+      {lesson.lab ? (
+        <div className="card-quantum p-5">
+          <div className="text-sm font-mono font-bold text-quantum-cyan">Qiskit lab</div>
+          <pre className="text-sm text-gray-300 mt-2 overflow-x-auto whitespace-pre-wrap">{lesson.lab}</pre>
+        </div>
+      ) : null}
+      {lesson.realWorld ? (
+        <div className="card-quantum p-5">
+          <div className="text-sm font-mono font-bold text-quantum-cyan">Real-world angle</div>
+          <p className="text-gray-300 mt-2">{lesson.realWorld}</p>
+        </div>
+      ) : null}
       <div className="card-quantum p-5">
         <div className="text-sm font-mono font-bold text-quantum-cyan">
           Check your understanding
