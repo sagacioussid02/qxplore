@@ -175,6 +175,36 @@ p1     = counts['1'] / 1000       # 0.629 — an estimate, not the state</div>
           qubits for the target, or a circuit the transpiler cannot fit onto the
           device's connections — it fails with a reason, before any shots are spent.
         </p>
+
+      <p class="caption" style="margin-top: 22px">PART 2 — TRANSPILE LAB</p>
+      <p class="sub">Part 2 enrichment: <b>you never run the circuit you wrote</b> — you run
+        what the transpiler made of it. The circuit: a 3-qubit GHZ state — H on qubit 0,
+        CNOT 0&rarr;1, CNOT 0&rarr;2. As written: <b>depth 4, 2 CNOTs</b>. The chip: a line,
+        0&ndash;1&ndash;2, so the 0&rarr;2 CNOT is <b>illegal</b> until the transpiler routes it.
+        Pick an optimization level and watch depth and CNOT count change <b>live</b>.</p>
+      <div class="controls" id="optRow">
+        <button class="chip" data-opt="0">Level 0 — literal</button>
+        <button class="chip active" data-opt="1">Level 1 — default</button>
+        <button class="chip" data-opt="3">Level 3 — hardest</button>
+      </div>
+      <div class="bar-row"><span class="bar-label">depth</span><div class="bar-track"><div class="bar-fill" id="depthBar" style="width:0%"></div></div><span class="bar-val" id="depthVal">—</span></div>
+      <div class="bar-row"><span class="bar-label">CNOTs</span><div class="bar-track"><div class="bar-fill alt" id="cxBar" style="width:0%"></div></div><span class="bar-val" id="cxVal">—</span></div>
+      <p class="note" id="optNote"></p>
+      <div class="panel">
+        <h3>RUN THE TRANSPILED CIRCUIT — IDEAL VS NOISY</h3>
+        <p>Same transpiled circuit, 4,096 shots. The <b>ideal simulator</b> can only return
+          000 or 111. A <b>noisy fake backend</b> mimics a real device: about <b>1.4%</b> of
+          shots come back as something else entirely — noise the ideal run cannot show you.</p>
+        <div class="controls">
+          <button class="chip go" id="runIdealBtn">Run ideal simulator</button>
+          <button class="chip go" id="runNoisyBtn">Run noisy fake backend</button>
+          <button class="chip ghost" id="transpileResetBtn">Reset</button>
+        </div>
+        <div class="bar-row"><span class="bar-label">000</span><div class="bar-track"><div class="bar-fill" id="ghzBar0" style="width:0%"></div></div><span class="bar-val" id="ghzVal0">—</span></div>
+        <div class="bar-row"><span class="bar-label">111</span><div class="bar-track"><div class="bar-fill alt" id="ghzBar1" style="width:0%"></div></div><span class="bar-val" id="ghzVal1">—</span></div>
+        <div class="bar-row"><span class="bar-label">wrong</span><div class="bar-track"><div class="bar-fill" id="ghzBarW" style="width:0%; background: var(--bad)"></div></div><span class="bar-val" id="ghzValW">—</span></div>
+        <p class="note" id="ghzNote">No run yet. Exact truth (statevector): 000 and 111 at 50% each, nothing else — ever.</p>
+      </div>
       </div>
     </div>
 
@@ -379,6 +409,62 @@ p1     = counts['1'] / 1000       # 0.629 — an estimate, not the state</div>
 
       renderTarget();
       renderSE();
+
+      // ---------- Part 2: transpile lab ----------
+      // Verified by running the Qiskit lab (GenericBackendV2 line chip 0-1-2):
+      // abstract GHZ circuit depth 4 / 2 cx.
+      var TRANSPILED = {
+        "0": { depth: 9,  cx: 5, size: 11, note: "<b>Level 0 — literal.</b> The transpiler keeps a <b>SWAP</b> to bridge qubit 0 to qubit 2 — and a swap is 3 CNOTs. Depth 9, 5 CNOTs: the swap tax, paid in noise exposure." },
+        "1": { depth: 6,  cx: 2, size: 8,  note: "<b>Level 1 — default.</b> It finds the smarter route: build the GHZ state through qubit 1 as the bridge, no swap needed. Back to <b>2 CNOTs, depth 6</b> — the best of the three here." },
+        "3": { depth: 11, cx: 2, size: 17, note: "<b>Level 3 — hardest.</b> Same 2 CNOTs, but <b>depth 11</b> — deeper than level 1. Its extra single-qubit rewrites bought nothing. Higher level is a heuristic, not a guarantee: <b>inspect the circuit you will actually run</b>." }
+      };
+      var optRow = document.getElementById("optRow");
+      var depthBar = document.getElementById("depthBar"), depthVal = document.getElementById("depthVal");
+      var cxBar = document.getElementById("cxBar"), cxVal = document.getElementById("cxVal");
+      var optNote = document.getElementById("optNote");
+      function renderOpt(level) {
+        var t = TRANSPILED[level];
+        depthBar.style.width = (t.depth / 12 * 100) + "%";
+        depthVal.textContent = t.depth + " (abstract: 4)";
+        cxBar.style.width = (t.cx / 6 * 100) + "%";
+        cxVal.textContent = t.cx + " (abstract: 2)";
+        optNote.innerHTML = t.note;
+        var chips = optRow.querySelectorAll(".chip");
+        for (var i = 0; i < chips.length; i++) {
+          chips[i].classList.toggle("active", chips[i].getAttribute("data-opt") === String(level));
+        }
+      }
+      optRow.addEventListener("click", function (e) {
+        var b = e.target.closest("[data-opt]");
+        if (b) renderOpt(b.getAttribute("data-opt"));
+      });
+      var GHZ_SHOTS = 4096, GHZ_WRONG_RATE = 0.014;
+      var ghzBars = [document.getElementById("ghzBar0"), document.getElementById("ghzBar1"), document.getElementById("ghzBarW")];
+      var ghzVals = [document.getElementById("ghzVal0"), document.getElementById("ghzVal1"), document.getElementById("ghzValW")];
+      var ghzNote = document.getElementById("ghzNote");
+      function runGhz(noisy) {
+        var c0 = 0, c1 = 0, cw = 0;
+        for (var i = 0; i < GHZ_SHOTS; i++) {
+          if (noisy && Math.random() < GHZ_WRONG_RATE) { cw++; }
+          else if (Math.random() < 0.5) { c0++; } else { c1++; }
+        }
+        var counts = [c0, c1, cw];
+        for (var j = 0; j < 3; j++) {
+          ghzBars[j].style.width = (counts[j] / GHZ_SHOTS * 100) + "%";
+          ghzVals[j].textContent = fmtInt(counts[j]) + " (" + (100 * counts[j] / GHZ_SHOTS).toFixed(1) + "%)";
+        }
+        ghzNote.innerHTML = noisy
+          ? "<b>Noisy fake backend:</b> " + fmtInt(cw) + " of " + fmtInt(GHZ_SHOTS) + " shots (" + (100 * cw / GHZ_SHOTS).toFixed(1) + "%) returned outcomes that are <b>not 000 or 111</b> — impossible for this state, pure device noise. The verified lab run saw 58 / 4,096 &asymp; 1.4%. This gap is the simulator-vs-hardware gap."
+          : "<b>Ideal simulator:</b> only 000 and 111, split ~50/50 — sampling wobble around the exact statevector truth, and <b>zero</b> wrong outcomes. Noise is the one thing this run cannot rehearse.";
+      }
+      document.getElementById("runIdealBtn").addEventListener("click", function () { runGhz(false); });
+      document.getElementById("runNoisyBtn").addEventListener("click", function () { runGhz(true); });
+      document.getElementById("transpileResetBtn").addEventListener("click", function () {
+        renderOpt("1");
+        for (var j = 0; j < 3; j++) { ghzBars[j].style.width = "0%"; ghzVals[j].textContent = "—"; }
+        ghzNote.textContent = "No run yet. Exact truth (statevector): 000 and 111 at 50% each, nothing else — ever.";
+      });
+      renderOpt("1");
     </script>
   </body>
 </html>
