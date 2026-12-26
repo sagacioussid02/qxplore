@@ -191,6 +191,8 @@
       }
       .wire b { color: var(--accent); }
 
+      input[type="range"] { width: 220px; accent-color: var(--accent); }
+      .ent-state { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: 14px; line-height: 1.6; word-break: break-word; }
       .hint { font-size: 13px; color: var(--ink-soft); margin: 16px 0 0; line-height: 1.55; }
       .hint b { color: var(--ink); }
 
@@ -201,7 +203,7 @@
   </head>
   <body>
     <main class="stage" aria-label="Animation: entanglement and Bell states">
-      <p class="caption"><span class="step">1 / 4</span> &nbsp;Pick a two-qubit state</p>
+      <p class="caption"><span class="step">1 / 5</span> &nbsp;Pick a two-qubit state</p>
       <p class="sub">Two qubits can be linked so that the pair has a state
         neither qubit has on its own — that is <b>entanglement</b>. The four
         <b>Bell states</b> are the simplest entangled pairs: &Phi;&#8314; and
@@ -251,7 +253,7 @@
         <b>50% 0 / 50% 1</b>, the second is <b>50% 0 / 50% 1</b> — perfectly
         random alone, yet together they <b>agree 100% of the time</b>.</p>
 
-      <p class="caption" style="margin-top: 20px"><span class="step">2 / 4</span> &nbsp;Build it: Hadamard, then CNOT</p>
+      <p class="caption" style="margin-top: 20px"><span class="step">2 / 5</span> &nbsp;Build it: Hadamard, then CNOT</p>
       <p class="sub">An entangled pair is made with two gates. A Hadamard on
         the first qubit mixes it; then a <b>CNOT</b> — a controlled-NOT — flips
         the second qubit only where the first is 1. The Hadamard alone leaves
@@ -269,7 +271,7 @@ q1 &mdash;&mdash;&mdash;&mdash;&mdash;&oplus;&mdash;&mdash;</pre>
         <button class="chip go" type="button" id="nextStep">Next step</button>
       </div>
 
-      <p class="caption" style="margin-top: 20px"><span class="step">3 / 4</span> &nbsp;Measure the whole register</p>
+      <p class="caption" style="margin-top: 20px"><span class="step">3 / 5</span> &nbsp;Measure the whole register</p>
       <p class="sub">Measuring the register reads out both bits at once. For
         &Phi;&#8314; only <b>00</b> and <b>11</b> ever appear — 01 and 10 never
         do. One measurement gives one bitstring; measure many fresh pairs to
@@ -284,7 +286,7 @@ q1 &mdash;&mdash;&mdash;&mdash;&mdash;&oplus;&mdash;&mdash;</pre>
       <div class="outcome" id="outcomeBox" aria-live="polite">??</div>
       <p class="tally" id="tallyLine">No register measurements yet — pick a state, then measure.</p>
 
-      <p class="caption" style="margin-top: 20px"><span class="step">4 / 4</span> &nbsp;Measure just one qubit</p>
+      <p class="caption" style="margin-top: 20px"><span class="step">4 / 5</span> &nbsp;Measure just one qubit</p>
       <p class="sub">Now read only one qubit of the pair. For an entangled
         pair, that single reading decides the other qubit too — measure the
         first and see 1, and the second is certainly 1, even though it was
@@ -302,6 +304,44 @@ q1 &mdash;&mdash;&mdash;&mdash;&mdash;&oplus;&mdash;&mdash;</pre>
       </div>
 
       <p class="note" id="partialNote">No single-qubit measurement yet — pick a qubit above and press <b>Measure this qubit once</b>.</p>
+
+
+      <p class="caption" style="margin-top: 22px"><span class="step">5 / 5</span> &nbsp;Part 2 measures lab — how entangled, in numbers</p>
+      <p class="sub">Part 2 enrichment: Part 1 asked <b>whether</b> a pair is
+        entangled (the product test). Here you ask <b>how much</b>. Build the
+        state cos(&theta;)|00&rang; + sin(&theta;)|11&rang; — a rotation
+        Ry(2&theta;) on the first qubit, then a CNOT — and drag &theta;. Three
+        measures update live: <b>concurrence</b> C = 2|a<sub>00</sub>&middot;a<sub>11</sub>
+        &minus; a<sub>01</sub>&middot;a<sub>10</sub>|, the <b>Schmidt
+        coefficients</b> (the singular values of the amplitude table), and the
+        <b>entropy S</b> of one qubit alone. Default is the second worked
+        example: &theta; = 30&deg;.</p>
+
+      <div class="controls">
+        <label>&theta;: <b id="entThetaVal">30&deg;</b><br />
+        <input type="range" id="entTheta" min="0" max="90" step="1" value="30" /></label>
+      </div>
+      <div class="controls">
+        <button class="chip" type="button" id="entProduct">Product: &theta; = 0&deg;</button>
+        <button class="chip" type="button" id="entPartial">Worked example: &theta; = 30&deg;</button>
+        <button class="chip" type="button" id="entBell">Bell state: &theta; = 45&deg;</button>
+      </div>
+      <p class="ent-state" id="entState">—</p>
+      <div class="bars">
+        <div class="bar-row"><div class="bar-head"><span>Measure 00</span><span class="pct" id="epct0">75%</span></div><div class="bar-track"><div class="bar-fill f0" id="ebar0" style="width: 75%"></div></div></div>
+        <div class="bar-row"><div class="bar-head"><span>Measure 11</span><span class="pct" id="epct3">25%</span></div><div class="bar-track"><div class="bar-fill f3" id="ebar3" style="width: 25%"></div></div></div>
+        <div class="bar-row"><div class="bar-head"><span>Concurrence C (0 = product, 1 = maximal)</span><span class="pct" id="entCVal">0.866</span></div><div class="bar-track"><div class="bar-fill f1" id="entCBar" style="width: 86.6%"></div></div></div>
+        <div class="bar-row"><div class="bar-head"><span>Entropy S of one qubit alone (bits, max 1)</span><span class="pct" id="entSVal">0.811</span></div><div class="bar-track"><div class="bar-fill f2" id="entSBar" style="width: 81.1%"></div></div></div>
+      </div>
+      <p class="note" id="entNote">—</p>
+      <p class="note">All four Bell states score the maximum on every measure —
+        <b>C = 1.000</b>, Schmidt coefficients <b>(0.707, 0.707)</b>,
+        <b>S = 1.000 bit</b> — whether they agree (&Phi;) or disagree (&Psi;),
+        and whatever the minus sign: the sign and the agree/disagree pattern
+        change the correlations, not the amount of entanglement. At
+        &theta; = 45&deg; one qubit alone is the completely mixed state
+        <b>I/2</b> — locally it carries no information at all; everything the
+        pair knows lives in the correlation.</p>
 
       <p class="hint">Worked example: prepare &Phi;&#8314; = (|00&rang; +
         |11&rang;) / &radic;2 and measure the register 100 times — you land
@@ -645,6 +685,51 @@ q1 &mdash;&mdash;&mdash;&mdash;&mdash;&oplus;&mdash;&mdash;</pre>
       });
 
       setPreset("phi+");
+
+      // ---- Part 2 measures lab ----
+      // State: cos(t)|00> + sin(t)|11>, built by Ry(2t) on qubit 0 then CNOT.
+      // Concurrence C = 2|ad - bc| = sin(2t) here. Schmidt coefficients are
+      // the singular values of the amplitude table [[a, b], [c, d]], which
+      // for this family are just cos(t) and sin(t). The reduced state of
+      // qubit 0 is diag(cos^2 t, sin^2 t), so S is the binary entropy of
+      // p = cos^2 t.
+      function entCompute() {
+        var deg = parseFloat(document.getElementById("entTheta").value);
+        var t = deg * Math.PI / 180;
+        var co = Math.cos(t), si = Math.sin(t);
+        document.getElementById("entThetaVal").textContent = deg + "\u00b0";
+        document.getElementById("entState").textContent =
+          "|\u03c8\u27e9 = " + co.toFixed(3) + "|00\u27e9 + " + si.toFixed(3) + "|11\u27e9";
+        var p00 = co * co, p11 = si * si;
+        document.getElementById("epct0").textContent = (Math.round(p00 * 1000) / 10) + "%";
+        document.getElementById("ebar0").style.width = (p00 * 100) + "%";
+        document.getElementById("epct3").textContent = (Math.round(p11 * 1000) / 10) + "%";
+        document.getElementById("ebar3").style.width = (p11 * 100) + "%";
+        var C = 2 * Math.abs(co * si);
+        var S = 0;
+        if (p00 > 0 && p00 < 1) { S = -p00 * Math.log2(p00) - p11 * Math.log2(p11); }
+        document.getElementById("entCVal").textContent = C.toFixed(3);
+        document.getElementById("entCBar").style.width = (C * 100) + "%";
+        document.getElementById("entSVal").textContent = S.toFixed(3);
+        document.getElementById("entSBar").style.width = (S * 100) + "%";
+        var hi = Math.max(co, si), lo = Math.min(co, si);
+        var verdict = C < 0.001 ? "a <b>product state</b> — one Schmidt coefficient is 1 and the other 0, so the pair factors and each qubit has a state of its own."
+          : C > 0.999 ? "a <b>Bell state</b> — maximally entangled. One qubit alone is I/2: perfectly random, carrying no local information at all."
+          : "<b>partially entangled</b> — strictly between a product state and a Bell state on every measure, and all three measures agree on that.";
+        document.getElementById("entNote").innerHTML =
+          "Concurrence C = 2\u00b7" + co.toFixed(3) + "\u00b7" + si.toFixed(3) + " = <b>" + C.toFixed(3) + "</b>" +
+          (deg === 30 ? " = sin(60\u00b0)" : deg === 45 ? " = sin(90\u00b0)" : " = sin(2\u00b7" + deg + "\u00b0)") +
+          ". Schmidt coefficients: <b>(" + hi.toFixed(3) + ", " + lo.toFixed(3) + ")</b>. " +
+          "Entropy of one qubit alone: S = \u2212" + p00.toFixed(2) + "\u00b7log\u2082(" + p00.toFixed(2) + ") \u2212 " +
+          p11.toFixed(2) + "\u00b7log\u2082(" + p11.toFixed(2) + ") = <b>" + S.toFixed(3) + " bits</b>. " +
+          "Reduced state of the first qubit: diag(" + p00.toFixed(2) + ", " + p11.toFixed(2) + "). This state is " + verdict;
+      }
+      document.getElementById("entTheta").addEventListener("input", entCompute);
+      document.getElementById("entProduct").addEventListener("click", function () { document.getElementById("entTheta").value = "0"; entCompute(); });
+      document.getElementById("entPartial").addEventListener("click", function () { document.getElementById("entTheta").value = "30"; entCompute(); });
+      document.getElementById("entBell").addEventListener("click", function () { document.getElementById("entTheta").value = "45"; entCompute(); });
+      entCompute();
+
     </script>
   </body>
 </html>

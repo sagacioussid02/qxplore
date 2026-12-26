@@ -365,6 +365,26 @@
       </p>
       <pre id="codeQFT"></pre>
       <p class="scale-note" id="scaleNote"></p>
+
+      <hr class="divider" />
+      <p class="code-title">Part 2 — Build with Qiskit: the phase wheel</p>
+      <p class="code-sub">
+        Phase-first intuition: for a basis input <b>|j&#10217;</b> every output
+        probability is the same <b>12.5%</b> — a measurement alone learns nothing.
+        What changes with j is how fast the <b>phase turns</b> as k grows:
+        step = <b>360&deg;&middot;j/8</b>. Drag j and watch the wheel speed up.
+        The inverse QFT reads that turning rate back as the number j.
+      </p>
+      <p class="picker-label">Input basis state: <b id="p2Label"></b></p>
+      <div class="controls">
+        <input type="range" id="p2J" min="0" max="7" step="1" value="1" style="width:70%" />
+      </div>
+      <div class="bars" id="p2Bars"></div>
+      <p class="log" id="p2Log"></p>
+      <div class="controls">
+        <button class="chip" id="p2Inv">Run inverse QFT (read it back)</button>
+        <button class="chip ghost" id="p2Reset">Reset j = 1</button>
+      </div>
     </div>
 
     <script>
@@ -773,6 +793,36 @@
         "an answer that is close enough. And the QFT is reversible, like every " +
         "gate circuit: its adjoint is the inverse QFT, the same circuit run " +
         "backwards with the rotations turned the other way.";
+
+
+      // ---- Part 2: phase wheel ----
+      var p2j = 1;
+      function renderP2() {
+        $("p2Label").textContent = "|j> with j = " + p2j + " — phase step " + (45 * p2j) + " degrees per outcome";
+        var html2 = "";
+        for (var k = 0; k < 8; k++) {
+          var deg = (45 * p2j * k) % 360;
+          var re = Math.cos(deg * Math.PI / 180) / Math.sqrt(8);
+          var im = Math.sin(deg * Math.PI / 180) / Math.sqrt(8);
+          html2 += '<div class="bar-row"><div class="bar-label"><span>|' + k.toString(2).padStart(3, "0") +
+            '&#10217; &nbsp;·&nbsp; phase ' + deg + '&deg; &nbsp;·&nbsp; amplitude (' + re.toFixed(2) +
+            (im >= 0 ? "+" : "") + im.toFixed(2) + 'i)</span><span><b>12.5%</b></span></div>' +
+            '<div class="bar-track"><div class="bar-fill marked" style="width:12.5%"></div></div></div>';
+        }
+        $("p2Bars").innerHTML = html2;
+        $("p2Log").innerHTML = p2j === 0
+          ? "j = 0: the wheel does not turn at all — every phase is 0&deg;. That flat phase pattern is the uniform state."
+          : "j = " + p2j + ": the phase completes <b>" + p2j + "</b> full turn(s) across the 8 outcomes. " +
+            "Every bar is still 12.5% — the frequency lives in the phases, not the probabilities.";
+      }
+      $("p2J").addEventListener("input", function () { p2j = parseInt(this.value, 10); renderP2(); });
+      $("p2Inv").addEventListener("click", function () {
+        $("p2Log").innerHTML = "<span class=\"ok\">Inverse QFT applied:</span> the phase wheel for j = " + p2j +
+          " unwinds exactly — the register is back to the single basis state <b>|j = " + p2j + "&gt;</b> with probability 100%. " +
+          "Round trip = identity, verified in the Qiskit lab (operator equivalence).";
+      });
+      $("p2Reset").addEventListener("click", function () { p2j = 1; $("p2J").value = "1"; renderP2(); });
+      renderP2();
 
       resetLab();
     </script>

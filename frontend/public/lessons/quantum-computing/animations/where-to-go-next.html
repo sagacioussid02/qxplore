@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>Where to Go Next: Chemistry, QML, and the Research Frontier — Animation</title>
+    <style>
+      :root { --bg:#f6f4ef; --surface:#ffffff; --ink:#1d2430; --ink-soft:#5a6472; --line:#e3ded2; --accent:#2e6f8e; --good:#3e7d4e; --bad:#b3402e; --warn:#b07d2b; }
+      @media (prefers-color-scheme: dark) { :root { --bg:#14161a; --surface:#1e2126; --ink:#ece9e2; --ink-soft:#a7aeb9; --line:#33373f; --accent:#6db3d8; --good:#6fbf82; --bad:#e07a63; --warn:#d8a95c; } }
+      * { box-sizing:border-box; } html,body{margin:0;padding:0;}
+      body { background:var(--bg); color:var(--ink); font-family:"Avenir Next","Segoe UI",system-ui,-apple-system,sans-serif; min-height:100svh; display:flex; align-items:flex-start; justify-content:center; padding:24px 16px; }
+      .stage { width:100%; max-width:640px; background:var(--surface); border:1px solid var(--line); border-radius:14px; padding:28px 26px 24px; text-align:center; }
+      .caption { font-size:15px; font-weight:600; letter-spacing:.02em; color:var(--ink-soft); margin:0 0 6px; }
+      .sub { font-size:13.5px; color:var(--ink-soft); margin:0 0 14px; line-height:1.55; } .sub b{color:var(--ink);}
+      .controls { display:flex; gap:8px; justify-content:center; flex-wrap:wrap; margin:4px 0 14px; }
+      .chip { border:1px solid var(--accent); background:transparent; color:var(--accent); font:inherit; font-size:14px; font-weight:600; border-radius:999px; padding:7px 13px; cursor:pointer; }
+      .chip:hover,.chip.active { background:var(--accent); color:#fff; }
+      .panel { border:1px solid var(--line); border-radius:10px; padding:14px 16px; margin:14px 0; text-align:left; }
+      .panel h3 { margin:0 0 8px; font-size:14px; color:var(--accent); letter-spacing:.02em; }
+      .panel p { margin:6px 0; font-size:13.5px; line-height:1.55; color:var(--ink-soft); } .panel p b{color:var(--ink);}
+      .rows{margin:10px 0 2px;} .row{display:flex; justify-content:space-between; gap:12px; padding:5px 2px; font-size:13.5px; border-bottom:1px dashed var(--line);} .row:last-child{border-bottom:none;}
+      .row .k{color:var(--ink-soft);} .row .v{font-weight:600; text-align:right; max-width:62%;}
+      .meter{display:flex; gap:4px; margin:8px 0 2px;} .seg{flex:1; height:10px; border-radius:5px; background:var(--line);} .seg.on1{background:var(--bad);} .seg.on2{background:var(--warn);} .seg.on3{background:var(--good);}
+      .verdict { font-size:13.5px; line-height:1.55; margin:6px 0 0; text-align:center; } .verdict.good{color:var(--good);} .verdict.warn{color:var(--warn);}
+      input[type=range]{width:min(320px,80%); accent-color:var(--accent);}
+      .big { font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace; font-size:clamp(15px,4vw,19px); font-weight:700; line-height:1.5; margin:8px 0 2px; text-align:center; }
+      code{font-family:ui-monospace,Menlo,Consolas,monospace; font-size:12.5px;}
+    </style>
+  </head>
+  <body>
+    <div class="stage">
+      <p class="caption">FRONTIER MAP LAB — PICK A DESTINATION, CHECK IT HONESTLY</p>
+      <p class="sub">This track taught you the <b>engine room</b>: qubits, gates, entanglement, the Fourier engine, error correction, and how real programs run. What remains is a <b>map of territories</b>, each with its own readiness today. Pick one — then ask the three questions: <b>what problem, what does it need, what is the smallest first project?</b></p>
+
+      <div class="panel">
+        <h3>PART 1 — THE SIX TERRITORIES</h3>
+        <div class="controls" id="destChips"></div>
+        <div class="rows">
+          <div class="row"><span class="k">Builds on</span><span class="v" id="dBuilds"></span></div>
+          <div class="row"><span class="k">The draw</span><span class="v" id="dDraw"></span></div>
+          <div class="row"><span class="k">What it needs</span><span class="v" id="dNeeds"></span></div>
+          <div class="row"><span class="k">Smallest first project</span><span class="v" id="dProject"></span></div>
+          <div class="row"><span class="k">Watch out</span><span class="v" id="dWatch"></span></div>
+        </div>
+        <p style="margin-top:10px">Readiness today:</p>
+        <div class="meter" id="dMeter"><div class="seg"></div><div class="seg"></div><div class="seg"></div></div>
+        <p class="verdict" id="dReady"></p>
+      </div>
+
+      <div class="panel">
+        <h3>PART 2 — YOUR PACE, YOUR TIMELINE</h3>
+        <p>Every territory lists a rough <b>study-hours estimate to its first project</b> — finishing something small beats skimming everything. Set your weekly pace and see when each first project lands.</p>
+        <p style="text-align:center">Study time: <b id="paceLabel">3 hours / week</b></p>
+        <div style="text-align:center"><input type="range" id="pace" min="1" max="10" step="1" value="3" /></div>
+        <div class="rows" id="paceRows"></div>
+        <p class="verdict good" id="paceNote"></p>
+      </div>
+
+      <div class="panel">
+        <h3>HOW PEOPLE ACTUALLY KEEP GOING</h3>
+        <p><b>Work from samples, not blank pages.</b> Every serious quantum toolkit ships worked sample programs — a factoring demo, a chemistry notebook, an optimization example. Read one, run it, change one number, break it, fix it. That loop taught you more in this track than any lecture, and it keeps working.</p>
+        <p><b>Join the conversation.</b> Open-source quantum libraries live in public code repositories with issue trackers full of beginner-sized tasks; research groups post preprints of new results months before journals do. Lurk first, ask one good question, then contribute one small fix.</p>
+        <p><b>Keep the honesty habit.</b> This field attracts hype the way lesson 22's factoring numbers attract headlines. The three questions — what problem, what does it need, what is the smallest test — cut through almost all of it.</p>
+      </div>
+    </div>
+    <script>
+      var DESTS = [
+        { id:'chem', name:'Quantum chemistry', builds:'VQE (lesson 29), phase estimation (21), error correction (24)',
+          draw:'Simulate molecules the way nature computes them — ground energies classical methods can only approximate.',
+          needs:'Small molecules on a simulator today; useful accuracy on real molecules needs fault-tolerant machines.',
+          project:'Find the ground energy of the hydrogen molecule (H₂) with VQE and compare it against the exact classical answer.',
+          watch:'Ansatz choice is an art; a pretty energy curve can still be the wrong molecule if the model chemistry is off.',
+          ready:1, readyText:'Simulators only, for now — real learning territory, not yet a production tool.', hours:18 },
+        { id:'qml', name:'Quantum machine learning', builds:'Superposition (5), variational circuits (29), measurement (7)',
+          draw:'Classifiers and models whose features live in a quantum state space no classical model can copy directly.',
+          needs:'Tiny datasets on simulators; loading large classical data into qubits is itself an unsolved bottleneck.',
+          project:'Train a two-qubit variational classifier on four data points and compare it honestly with a classical model on the same four.',
+          watch:'No proven advantage over classical ML exists today. Any claim of one, on ordinary data, deserves the three questions.',
+          ready:1, readyText:'Experimental — a research frontier, fascinating and unproven in equal measure.', hours:12 },
+        { id:'opt', name:'Optimization at scale', builds:'QUBO & Ising (30), QAOA (29), the job-shop capstone (31)',
+          draw:'Your own scheduling, routing and packing problems, formulated once and handed to quantum or quantum-inspired solvers.',
+          needs:'Pilots run today on simulators and annealers; beating the best classical solvers is not yet demonstrated at scale.',
+          project:'Take a scheduling problem from your own life, formulate it as a QUBO (lesson 30), and solve it end to end, capstone-style.',
+          watch:'Formulation skill transfers even if quantum never wins — but benchmark against a good classical solver before believing any speedup.',
+          ready:2, readyText:'Pilot-ready today — real projects possible, advantage still to be proven.', hours:10 },
+        { id:'pqc', name:'Security in a quantum world', builds:"Shor's algorithm (22), BB84 (23), resource estimation (27)",
+          draw:'Protecting systems against the factoring threat — and using quantum physics itself (BB84) to exchange keys.',
+          needs:'Action today, and most of it is classical: new post-quantum encryption standards exist and migration takes years.',
+          project:'Inventory one system you know: where does it use RSA-style encryption, and what would swapping in post-quantum algorithms touch?',
+          watch:'"Harvest now, decrypt later" means waiting for a big quantum computer before migrating is already too late for long-lived secrets.',
+          ready:3, readyText:'Act now — the one territory where the correct move today is not to wait.', hours:8 },
+        { id:'qec', name:'Fault-tolerant computing', builds:'Bit-flip code (24), resource estimation (27), joint measurement (8)',
+          draw:'Building the error-corrected machines every other territory is waiting for — codes, decoders, and architectures.',
+          needs:'The long game: logical qubits at scale are years of engineering away, which is exactly why the field needs people.',
+          project:'Extend lesson 24: add the phase-flip twin of the bit-flip code and simulate the combined code catching both error kinds.',
+          watch:'Progress is measured in error rates with many decimal places — slow, deep, and absolutely foundational work.',
+          ready:1, readyText:'Long-horizon research — the territory that unlocks all the others.', hours:20 },
+        { id:'algo', name:'Deeper algorithms', builds:'QFT (20), phase estimation (21), Grover (14–17)',
+          draw:'The next shelf of the engine room: amplitude estimation, quantum walks, and linear-algebra algorithms in the Shor family tree.',
+          needs:'Simulators and paper; most of these shine only on fault-tolerant machines, but their ideas already power near-term tricks.',
+          project:'Use amplitude estimation to count Grover solutions directly — closing the unknown-M problem that lesson 17 worked around.',
+          watch:'Elegant speedups often hide expensive input assumptions; always ask what loading the data costs.',
+          ready:1, readyText:'Simulator-and-paper territory — deep theory with payoffs that arrive in pieces.', hours:16 }
+      ];
+      var cur = DESTS[0];
+      function el(id){ return document.getElementById(id); }
+      function renderChips(){
+        el('destChips').innerHTML = DESTS.map(function(d){
+          return '<button class="chip' + (d.id===cur.id?' active':'') + '" data-dest="' + d.id + '">' + d.name + '</button>';
+        }).join('');
+        var btns = el('destChips').querySelectorAll('button');
+        for (var i=0;i<btns.length;i++){ btns[i].addEventListener('click', function(){ pick(this.getAttribute('data-dest')); }); }
+      }
+      function pick(id){
+        for (var i=0;i<DESTS.length;i++){ if (DESTS[i].id===id) cur = DESTS[i]; }
+        el('dBuilds').textContent = cur.builds;
+        el('dDraw').textContent = cur.draw;
+        el('dNeeds').textContent = cur.needs;
+        el('dProject').textContent = cur.project;
+        el('dWatch').textContent = cur.watch;
+        var segs = el('dMeter').children;
+        for (var j=0;j<segs.length;j++){ segs[j].className = 'seg' + (j < cur.ready ? ' on' + cur.ready : ''); }
+        var rd = el('dReady'); rd.textContent = cur.readyText;
+        rd.className = 'verdict ' + (cur.ready===3 ? 'good' : 'warn');
+        renderChips(); renderPace();
+      }
+      function renderPace(){
+        var pace = parseInt(el('pace').value, 10);
+        el('paceLabel').textContent = pace + (pace===1 ? ' hour' : ' hours') + ' / week';
+        el('paceRows').innerHTML = DESTS.map(function(d){
+          var weeks = Math.ceil(d.hours / pace);
+          return '<div class="row"><span class="k">' + d.name + '</span><span class="v">~' + d.hours + ' h → ' + weeks + (weeks===1?' week':' weeks') + '</span></div>';
+        }).join('');
+        var w = Math.ceil(cur.hours / pace);
+        el('paceNote').textContent = 'At this pace, your first ' + cur.name.toLowerCase() + ' project lands in about ' + w + (w===1?' week':' weeks') + '. One territory, finished, beats six territories skimmed.';
+      }
+      el('pace').addEventListener('input', renderPace);
+      pick('chem');
+    </script>
+  </body>
+</html>
