@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>Phase Estimation &amp; Shor in Code — Animation</title>
+    <style>
+      :root { --bg:#f6f4ef; --surface:#ffffff; --ink:#1d2430; --ink-soft:#5a6472; --line:#e3ded2; --accent:#2e6f8e; --good:#3e7d4e; --bad:#b3402e; --warn:#b07d2b; }
+      @media (prefers-color-scheme: dark) { :root { --bg:#14161a; --surface:#1e2126; --ink:#ece9e2; --ink-soft:#a7aeb9; --line:#33373f; --accent:#6db3d8; --good:#6fbf82; --bad:#e07a63; --warn:#d8a95c; } }
+      * { box-sizing:border-box; } html,body{margin:0;padding:0;}
+      body { background:var(--bg); color:var(--ink); font-family:"Avenir Next","Segoe UI",system-ui,-apple-system,sans-serif; min-height:100svh; display:flex; align-items:flex-start; justify-content:center; padding:24px 16px; }
+      .stage { width:100%; max-width:640px; background:var(--surface); border:1px solid var(--line); border-radius:14px; padding:28px 26px 24px; text-align:center; }
+      .caption { font-size:15px; font-weight:600; letter-spacing:.02em; color:var(--ink-soft); margin:0 0 6px; }
+      .sub { font-size:13.5px; color:var(--ink-soft); margin:0 0 14px; line-height:1.55; } .sub b{color:var(--ink);}
+      .controls { display:flex; gap:8px; justify-content:center; flex-wrap:wrap; margin:4px 0 14px; }
+      .chip { border:1px solid var(--accent); background:transparent; color:var(--accent); font:inherit; font-size:14px; font-weight:600; border-radius:999px; padding:7px 13px; cursor:pointer; }
+      .chip:hover,.chip.active { background:var(--accent); color:#fff; }
+      .panel { border:1px solid var(--line); border-radius:10px; padding:14px 16px; margin:14px 0; text-align:left; }
+      .panel h3 { margin:0 0 8px; font-size:14px; color:var(--accent); letter-spacing:.02em; }
+      .panel p { margin:6px 0; font-size:13.5px; line-height:1.55; color:var(--ink-soft); } .panel p b{color:var(--ink);}
+      .rows{margin:10px 0 2px;} .row{display:flex; justify-content:space-between; gap:12px; padding:5px 2px; font-size:13.5px; border-bottom:1px dashed var(--line);} .row:last-child{border-bottom:none;}
+      .row .k{color:var(--ink-soft);} .row .v{font-weight:600; text-align:right; max-width:66%;}
+      .verdict { font-size:13.5px; line-height:1.55; margin:6px 0 0; text-align:center; } .verdict.good{color:var(--good);} .verdict.warn{color:var(--warn);} .verdict.bad{color:var(--bad);}
+      .barwrap{display:flex;align-items:center;gap:8px;margin:4px 0;font-size:12.5px;} .barwrap .lbl{width:64px;text-align:right;font-family:ui-monospace,Menlo,monospace;} .bar{flex:1;height:12px;background:var(--line);border-radius:6px;overflow:hidden;} .bar i{display:block;height:100%;background:var(--accent);} .bar i.best{background:var(--good);}
+      code,pre{font-family:ui-monospace,Menlo,Consolas,monospace; font-size:12.5px;}
+      pre{background:var(--bg); border:1px solid var(--line); border-radius:8px; padding:10px 12px; overflow-x:auto; text-align:left; line-height:1.5;}
+    </style>
+  </head>
+  <body>
+    <div class="stage">
+      <p class="caption">PHASE ESTIMATION &amp; SHOR IN CODE — FROM A PHASE TO A FACTOR</p>
+      <p class="sub">Lessons 21–22 built this engine on paper. Here it <b>runs</b>: Part 1 is the exact readout distribution of a phase-estimation circuit; Part 2 runs the whole Shor pipeline for <b>N = 15</b> — measure a counting register, turn the number into a period, and let two gcds split the number.</p>
+
+      <div class="panel">
+        <h3>PART 1 — PHASE ESTIMATION, RUN: PICK φ AND THE REGISTER SIZE m</h3>
+        <p>The bars are the circuit's exact outcome probabilities, P(k) = sin²(π(2<sup>m</sup>φ − k)) / (2<sup>m</sup> sin(π(φ − k/2<sup>m</sup>)))². If φ is an exact m-bit binary fraction, one bar takes everything. If not, the two neighbours of 2<sup>m</sup>φ share the weight — and a bigger m squeezes them closer.</p>
+        <div class="controls" id="phiChips"></div>
+        <div class="controls" id="mChips"></div>
+        <div id="qpeBars"></div>
+        <div class="rows">
+          <div class="row"><span class="k">Best readout</span><span class="v" id="qpeBest"></span></div>
+          <div class="row"><span class="k">Exact?</span><span class="v" id="qpeExact"></span></div>
+        </div>
+        <div class="controls">
+          <button class="chip" id="qpeMeasureBtn">Measure once</button>
+          <button class="chip" id="qpeResetBtn">Reset tally</button>
+        </div>
+        <p class="verdict" id="qpeNote">Worked example: the T gate, φ = 1/8, m = 3 — 1/8 is exactly 0.001 in binary, so k = 1 every time.</p>
+      </div>
+
+      <div class="panel">
+        <h3>PART 2 — SHOR FOR N = 15, IN CODE ORDER: MEASURE → FRACTION → PERIOD → GCD</h3>
+        <p>Pick <b>a</b> (coprime to 15). The target register starts at |1⟩ — a mix of the multiply-by-a eigenstates — so phase estimation (m = 4) returns k = 16·s/r for a random s: each of the r phases is equally likely. Then classical code takes over: reduce k/16 to a fraction, <b>verify</b> the candidate period (a<sup>r</sup> ≡ 1 mod 15 — if not, try multiples), then compute the two gcds.</p>
+        <div class="controls" id="aChips"></div>
+        <div id="shorBars"></div>
+        <div class="controls">
+          <button class="chip" id="shorRunBtn">Run QPE once</button>
+          <button class="chip" id="shorRun10Btn">Run 10 times</button>
+          <button class="chip" id="shorResetBtn">Reset tally</button>
+        </div>
+        <div class="rows">
+          <div class="row"><span class="k">Last run</span><span class="v" id="shorLast">—</span></div>
+          <div class="row"><span class="k">Decode</span><span class="v" id="shorDecode">—</span></div>
+          <div class="row"><span class="k">Tally</span><span class="v" id="shorTally">0 runs</span></div>
+        </div>
+        <p class="verdict" id="shorNote">Worked example: a = 7 has period r = 4. Three of the four outcomes decode to 3 × 5; k = 0 is the s = 0 eigenstate and tells nothing.</p>
+      </div>
+
+      <div class="panel">
+        <h3>THE HONEST SCALING NOTE</h3>
+        <p>The lab code builds "multiply by a mod 15" as a <b>16 × 16 permutation matrix</b> and hands it to the simulator as one gate. That is classical, exponential work — a 2<sup>n</sup> × 2<sup>n</sup> matrix — and real hardware cannot apply an arbitrary matrix anyway. Production Shor builds modular multiplication from <b>reversible adders, gate by gate</b>, which is why RSA-2048 needs thousands of logical qubits (lesson 22). What this code proves is the <b>skeleton</b>: phase estimation really does hand you s/r, and the classical decode really does finish the job.</p>
+      </div>
+    </div>
+    <script>
+      // ---------- Part 1: QPE readout distribution ----------
+      var PHIS=[{label:'φ = 1/2 (Z)',v:0.5},{label:'φ = 1/4 (S)',v:0.25},{label:'φ = 1/8 (T) — worked example',v:0.125},{label:'φ = 3/8',v:0.375},{label:'φ = 1/3 (inexact)',v:1/3}];
+      var phiIdx=2, mVal=3, qpeTally={};
+      function qpeProb(k,phi,m){
+        var N=Math.pow(2,m), d=phi-k/N;
+        if(Math.abs(d)<1e-12) return 1;
+        var s=Math.sin(Math.PI*N*d)/(N*Math.sin(Math.PI*d));
+        return s*s;
+      }
+      function qpeProbs(){ var out=[]; for(var k=0;k<Math.pow(2,mVal);k++) out.push(qpeProb(k,PHIS[phiIdx].v,mVal)); return out; }
+      function renderPhiChips(){
+        var c=document.getElementById('phiChips'); c.innerHTML='';
+        PHIS.forEach(function(p,i){ var b=document.createElement('button'); b.className='chip'+(i===phiIdx?' active':''); b.textContent=p.label; b.onclick=function(){ phiIdx=i; qpeTally={}; renderQPE(); }; c.appendChild(b); });
+        var mc=document.getElementById('mChips'); mc.innerHTML='';
+        [2,3,4].forEach(function(mm){ var b=document.createElement('button'); b.className='chip'+(mm===mVal?' active':''); b.textContent='m = '+mm; b.onclick=function(){ mVal=mm; qpeTally={}; renderQPE(); }; mc.appendChild(b); });
+      }
+      function renderQPE(){
+        renderPhiChips();
+        var probs=qpeProbs(), N=Math.pow(2,mVal), best=0;
+        for(var k=1;k<N;k++) if(probs[k]>probs[best]) best=k;
+        var html='';
+        for(var i=0;i<N;i++){ var p=probs[i];
+          html+='<div class="barwrap"><span class="lbl">k = '+i+'</span><span class="bar"><i class="'+(i===best?'best':'')+'" style="width:'+Math.max(p*100, p>0.0005?1.5:0)+'%"></i></span><span>'+(p*100).toFixed(1)+'%</span></div>'; }
+        document.getElementById('qpeBars').innerHTML=html;
+        document.getElementById('qpeBest').textContent='k = '+best+' → φ̂ = '+best+'/'+N+' = '+(best/N).toFixed(4)+' (true φ = '+PHIS[phiIdx].v.toFixed(4)+')';
+        var exact=Math.abs(PHIS[phiIdx].v*N-Math.round(PHIS[phiIdx].v*N))<1e-9;
+        document.getElementById('qpeExact').textContent= exact ? 'Yes — φ is an exact '+mVal+'-bit fraction, so the readout is certain.' : 'No — φ is not a '+mVal+'-bit fraction; the two neighbours of '+(PHIS[phiIdx].v*N).toFixed(2)+' share the weight.';
+      }
+      document.getElementById('qpeMeasureBtn').onclick=function(){
+        var probs=qpeProbs(), r=Math.random(), acc=0, k=0;
+        for(var i=0;i<probs.length;i++){ acc+=probs[i]; if(r<acc){ k=i; break; } k=i; }
+        qpeTally[k]=(qpeTally[k]||0)+1;
+        var total=0; for(var key in qpeTally) total+=qpeTally[key];
+        var note=document.getElementById('qpeNote');
+        note.textContent='Measured k = '+k+' → φ̂ = '+(k/Math.pow(2,mVal)).toFixed(4)+'. Tally over '+total+' run'+(total===1?'':'s')+': '+Object.keys(qpeTally).sort().map(function(key){return 'k='+key+' ×'+qpeTally[key];}).join(', ')+'.';
+        note.className='verdict good';
+      };
+      document.getElementById('qpeResetBtn').onclick=function(){ qpeTally={}; var n=document.getElementById('qpeNote'); n.textContent='Tally cleared. Measure to sample the distribution above.'; n.className='verdict'; };
+
+      // ---------- Part 2: Shor decode pipeline ----------
+      var AVALS=[7,2,8,11,14], aIdx=0, shorRuns=0, shorFactored=0, shorBlank=0, shorFailed=0;
+      function gcd(x,y){ while(y){ var t=x%y; x=y; y=t; } return x; }
+      function periodOf(a){ var r=1, v=a%15; while(v!==1){ v=v*a%15; r++; } return r; }
+      function renderAChips(){
+        var c=document.getElementById('aChips'); c.innerHTML='';
+        AVALS.forEach(function(a,i){ var b=document.createElement('button'); b.className='chip'+(i===aIdx?' active':''); b.textContent='a = '+a; b.onclick=function(){ aIdx=i; renderShor(); }; c.appendChild(b); });
+      }
+      function renderShor(){
+        renderAChips();
+        var a=AVALS[aIdx], r=periodOf(a), html='';
+        for(var s=0;s<r;s++){ var k=s*(16/r);
+          html+='<div class="barwrap"><span class="lbl">k = '+k+'</span><span class="bar"><i style="width:'+(100/r)+'%"></i></span><span>'+(100/r).toFixed(1)+'% (s = '+s+')</span></div>'; }
+        document.getElementById('shorBars').innerHTML=html;
+      }
+      function decodeRun(){
+        var a=AVALS[aIdx], rTrue=periodOf(a);
+        var s=Math.floor(Math.random()*rTrue), k=s*(16/rTrue);
+        shorRuns++;
+        var last='k = '+k+' (s = '+s+', true period r = '+rTrue+')';
+        var dec, cls;
+        if(k===0){ shorBlank++; dec='φ = 0 — the s = 0 eigenstate. No information; discard and re-run.'; cls='verdict warn'; }
+        else{
+          var g=gcd(k,16), num=k/g, den=16/g, r=den, tries=[den];
+          while(Math.pow(a,r)%15!==1 && r<15){ r+=den; tries.push(r); }
+          if(r%2===1){ shorFailed++; dec='k/16 = '+num+'/'+den+' → candidate r = '+r+' is odd — the gcd trick needs an even period. Re-run with another outcome (or another a).'; cls='verdict bad'; }
+          else{
+            var half=Math.pow(a,r/2)%15;
+            if(half===14){ shorFailed++; dec='k/16 = '+num+'/'+den+' → r = '+r+' verified, but a^(r/2) ≡ −1 (mod 15), so the gcds give 1 and 15. Bad draw — pick another a.'; cls='verdict bad'; }
+            else{
+              shorFactored++;
+              var f1=gcd(Math.pow(a,r/2)-1,15), f2=gcd(Math.pow(a,r/2)+1,15);
+              dec='k/16 = '+num+'/'+den+' → candidate r = '+den+(tries.length>1 ? ' fails a^r ≡ 1, multiple '+r+' verifies' : ' verifies (a^r ≡ 1 mod 15)')+' → gcd('+(Math.pow(a,r/2)-1)+', 15) = '+f1+', gcd('+(Math.pow(a,r/2)+1)+', 15) = '+f2+' → 15 = '+f1+' × '+f2+'.';
+              cls='verdict good';
+            }
+          }
+        }
+        document.getElementById('shorLast').textContent=last;
+        document.getElementById('shorDecode').textContent=dec;
+        var note=document.getElementById('shorNote'); note.textContent=dec; note.className=cls;
+        document.getElementById('shorTally').textContent=shorRuns+' runs · '+shorFactored+' factored · '+shorBlank+' blank (k = 0) · '+shorFailed+' failed draws';
+      }
+      document.getElementById('shorRunBtn').onclick=decodeRun;
+      document.getElementById('shorRun10Btn').onclick=function(){ for(var i=0;i<10;i++) decodeRun(); };
+      document.getElementById('shorResetBtn').onclick=function(){ shorRuns=0; shorFactored=0; shorBlank=0; shorFailed=0; document.getElementById('shorLast').textContent='—'; document.getElementById('shorDecode').textContent='—'; document.getElementById('shorTally').textContent='0 runs'; var n=document.getElementById('shorNote'); n.textContent='Tally cleared.'; n.className='verdict'; };
+      renderQPE(); renderShor();
+    </script>
+  </body>
+</html>
