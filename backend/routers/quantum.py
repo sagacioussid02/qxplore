@@ -48,6 +48,7 @@ class GateInstruction(BaseModel):
     qubit: int
     step: int
     target: Optional[int] = None
+    theta: Optional[float] = None
 
 
 class CircuitRequest(BaseModel):
@@ -59,5 +60,8 @@ class CircuitRequest(BaseModel):
 async def run_circuit(req: CircuitRequest):
     if not (1 <= req.num_qubits <= 4):
         raise HTTPException(400, "num_qubits must be 1–4")
+    for g in req.gates:
+        if g.type.upper() in ["RX", "RY", "RZ"] and g.theta is None:
+            raise HTTPException(400, f"Gate {g.type} requires a theta parameter")
     gates_dicts = [g.model_dump() for g in req.gates]
     return build_and_run(req.num_qubits, gates_dicts)
