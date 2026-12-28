@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>Grover: Simulator vs Backend — Animation</title>
+    <style>
+      :root { --bg:#f6f4ef; --surface:#ffffff; --ink:#1d2430; --ink-soft:#5a6472; --line:#e3ded2; --accent:#2e6f8e; --good:#3e7d4e; --bad:#b3402e; --warn:#b07d2b; }
+      @media (prefers-color-scheme: dark) { :root { --bg:#14161a; --surface:#1e2126; --ink:#ece9e2; --ink-soft:#a7aeb9; --line:#33373f; --accent:#6db3d8; --good:#6fbf82; --bad:#e07a63; --warn:#d8a95c; } }
+      * { box-sizing:border-box; } html,body{margin:0;padding:0;}
+      body { background:var(--bg); color:var(--ink); font-family:"Avenir Next","Segoe UI",system-ui,-apple-system,sans-serif; min-height:100svh; display:flex; align-items:flex-start; justify-content:center; padding:24px 16px; }
+      .stage { width:100%; max-width:640px; background:var(--surface); border:1px solid var(--line); border-radius:14px; padding:28px 26px 24px; text-align:center; }
+      .caption { font-size:15px; font-weight:600; letter-spacing:.02em; color:var(--ink-soft); margin:0 0 6px; }
+      .sub { font-size:13.5px; color:var(--ink-soft); margin:0 0 14px; line-height:1.55; } .sub b{color:var(--ink);}
+      .controls { display:flex; gap:8px; justify-content:center; flex-wrap:wrap; margin:4px 0 14px; align-items:center;}
+      .chip { border:1px solid var(--accent); background:transparent; color:var(--accent); font:inherit; font-size:14px; font-weight:600; border-radius:999px; padding:7px 13px; cursor:pointer; }
+      .chip:hover,.chip.active { background:var(--accent); color:#fff; }
+      .panel { border:1px solid var(--line); border-radius:10px; padding:14px 16px; margin:14px 0; text-align:left; }
+      .panel h3 { margin:0 0 8px; font-size:14px; color:var(--accent); letter-spacing:.02em; }
+      .panel p { margin:6px 0; font-size:13.5px; line-height:1.55; color:var(--ink-soft); } .panel p b{color:var(--ink);}
+      .rows{margin:10px 0 2px;} .row{display:flex; justify-content:space-between; gap:12px; padding:5px 2px; font-size:13.5px; border-bottom:1px dashed var(--line);} .row:last-child{border-bottom:none;}
+      .row .k{color:var(--ink-soft);} .row .v{font-weight:600; text-align:right;}
+      .verdict { font-size:13.5px; line-height:1.55; margin:6px 0 0; text-align:center; } .verdict.good{color:var(--good);} .verdict.warn{color:var(--warn);} .verdict.bad{color:var(--bad);}
+      .barwrap{display:flex;align-items:center;gap:8px;margin:4px 0;font-size:12.5px;} .barwrap .lbl{width:86px;text-align:right;font-family:ui-monospace,Menlo,monospace;} .bar{flex:1;height:12px;background:var(--line);border-radius:6px;overflow:hidden;} .bar i{display:block;height:100%;background:var(--accent);} .bar i.best{background:var(--good);} .bar i.noisy{background:var(--warn);}
+      input[type=range]{accent-color:var(--accent); width:200px;}
+      button.act{border:1px solid var(--accent);background:var(--accent);color:#fff;font:inherit;font-size:14px;font-weight:600;border-radius:999px;padding:7px 13px;cursor:pointer;}
+      button.ghost{border:1px solid var(--line);background:transparent;color:var(--ink-soft);font:inherit;font-size:14px;font-weight:600;border-radius:999px;padding:7px 13px;cursor:pointer;}
+    </style>
+  </head>
+  <body>
+
+    <div class="stage">
+      <p class="caption">Grover: simulator vs backend lab</p>
+      <p class="sub">The <b>same</b> Grover circuit from the earlier lessons — <b>N = 8, marked 101</b> — run two ways. The ideal simulator does perfect maths. A backend (here a noisy model of a small 5-qubit chip) runs the <b>transpiled</b> circuit: deeper, full of two-qubit gates, and every gate leaks a little. Pick a runner and a round count, then compare.</p>
+      <div class="controls" id="runnerChips">
+        <button class="chip active" data-runner="ideal">Ideal simulator</button>
+        <button class="chip" data-runner="noisy">Noisy fake backend</button>
+      </div>
+      <div class="controls">
+        <label for="kSlider">Grover rounds k: <b id="kVal">2</b></label>
+        <input type="range" id="kSlider" min="0" max="3" step="1" value="2" />
+      </div>
+      <div class="panel">
+        <h3>The circuit each runner actually executes</h3>
+        <div class="rows">
+          <div class="row"><span class="k">Written circuit depth</span><span class="v" id="absDepth">22</span></div>
+          <div class="row"><span class="k">Transpiled depth (backend)</span><span class="v" id="tDepth">56</span></div>
+          <div class="row"><span class="k">Two-qubit (CX) gates after transpiling</span><span class="v" id="cxCount">24</span></div>
+          <div class="row"><span class="k">Theory P(marked) at this k</span><span class="v" id="theoryP">94.5%</span></div>
+          <div class="row"><span class="k">Expected P(marked) on this runner</span><span class="v" id="expectP">94.5%</span></div>
+        </div>
+        <div class="barwrap"><span class="lbl">ideal</span><div class="bar"><i id="barIdeal" class="best" style="width:94.5%"></i></div><span id="barIdealV">94.5%</span></div>
+        <div class="barwrap"><span class="lbl">this runner</span><div class="bar"><i id="barRun" style="width:94.5%"></i></div><span id="barRunV">94.5%</span></div>
+        <p class="verdict" id="verdict">On the ideal simulator the runner IS the theory: no depth tax, no leakage.</p>
+      </div>
+      <div class="controls">
+        <button class="act" id="runBtn">Run 4,096 shots</button>
+        <button class="ghost" id="resetBtn">Reset</button>
+      </div>
+      <div class="panel">
+        <h3>Shot results</h3>
+        <div class="rows">
+          <div class="row"><span class="k">Marked 101 seen</span><span class="v" id="hits">—</span></div>
+          <div class="row"><span class="k">Observed P(marked)</span><span class="v" id="obsP">—</span></div>
+          <div class="row"><span class="k">Gap vs theory (percentage points)</span><span class="v" id="gap">—</span></div>
+        </div>
+        <p class="verdict" id="runNote">No run yet. The verified lab run behind this page: ideal ~94% vs noisy backend ~83% over 4,096 shots at k = 2.</p>
+      </div>
+      <div class="panel">
+        <h3>How to read a backend comparison</h3>
+        <p><b>Same circuit, same shots, same k</b> — change only the runner, or the comparison proves nothing. A gap of a point or two at 4,096 shots is sampling luck (the standard error here is under 1 point); a gap of <b>10+ points</b> is the device: transpiled depth and two-qubit gates, not a broken algorithm. And note what noise does to overshoot: at k = 3 the theory already falls to 33% — on a noisy runner it falls further, toward the 12.5% of pure guessing.</p>
+      </div>
+    </div>
+
+    <script>
+
+      const THETA = Math.asin(Math.sqrt(1/8));
+      let runner = 'ideal', runs = 0;
+      const $ = id => document.getElementById(id);
+      function theoryP(k){ return Math.pow(Math.sin((2*k+1)*THETA), 2); }
+      // Model fitted to the verified lab run: each Grover round's transpiled
+      // depth keeps about 93% of the contrast above the 1/8 guessing floor.
+      function expectedP(k){
+        const p = theoryP(k);
+        if (runner === 'ideal') return p;
+        return 0.125 + (p - 0.125) * Math.pow(0.93, k) * 0.993;
+      }
+      function render(){
+        const k = parseInt($('kSlider').value, 10);
+        $('kVal').textContent = k;
+        const absD = 2 + 10*k, tD = 6 + 25*k, cx = 12*k;
+        $('absDepth').textContent = absD;
+        $('tDepth').textContent = runner === 'ideal' ? absD + ' (no transpiling needed)' : tD;
+        $('cxCount').textContent = runner === 'ideal' ? (4*k) + ' (as written)' : cx;
+        const tp = theoryP(k), ep = expectedP(k);
+        $('theoryP').textContent = (tp*100).toFixed(1) + '%';
+        $('expectP').textContent = (ep*100).toFixed(1) + '%';
+        $('barIdeal').style.width = (tp*100).toFixed(1) + '%'; $('barIdealV').textContent = (tp*100).toFixed(1) + '%';
+        $('barRun').style.width = (ep*100).toFixed(1) + '%'; $('barRunV').textContent = (ep*100).toFixed(1) + '%';
+        $('barRun').className = runner === 'ideal' ? 'best' : 'noisy';
+        const v = $('verdict');
+        if (runner === 'ideal'){ v.className='verdict good'; v.textContent = 'On the ideal simulator the runner IS the theory: no depth tax, no leakage.'; }
+        else if (k === 0){ v.className='verdict warn'; v.textContent = 'No rounds yet: both runners just guess (12.5%). Noise has nothing to eat — yet.'; }
+        else { v.className='verdict warn'; v.textContent = 'The backend pays for depth ' + tD + ' and ' + cx + ' two-qubit gates: expect about ' + ((tp-ep)*100).toFixed(1) + ' points below theory.'; }
+      }
+      $('runnerChips').addEventListener('click', e => {
+        const b = e.target.closest('[data-runner]'); if (!b) return;
+        runner = b.dataset.runner;
+        document.querySelectorAll('#runnerChips .chip').forEach(c => c.classList.toggle('active', c === b));
+        render();
+      });
+      $('kSlider').addEventListener('input', render);
+      $('runBtn').addEventListener('click', () => {
+        const k = parseInt($('kSlider').value, 10), p = expectedP(k), N = 4096;
+        let hits = 0; for (let i = 0; i < N; i++) if (Math.random() < p) hits++;
+        runs++;
+        $('hits').textContent = hits.toLocaleString() + ' / ' + N.toLocaleString();
+        $('obsP').textContent = (hits/N*100).toFixed(1) + '%';
+        const gapPts = (theoryP(k) - hits/N) * 100;
+        $('gap').textContent = (gapPts >= 0 ? '' : '+') + gapPts.toFixed(1);
+        const note = $('runNote');
+        if (runner === 'ideal'){ note.className='verdict good'; note.textContent = 'Run ' + runs + ': the simulator lands within sampling luck of theory — that is what a correct Grover build looks like before hardware enters the story.'; }
+        else { note.className='verdict warn'; note.textContent = 'Run ' + runs + ': the shortfall vs theory is the device talking — transpiled depth and two-qubit error, the same ~11-point drag the verified lab runs measured at k = 2.'; }
+      });
+      $('resetBtn').addEventListener('click', () => {
+        runs = 0; $('hits').textContent = '—'; $('obsP').textContent = '—'; $('gap').textContent = '—';
+        const note = $('runNote'); note.className='verdict'; note.textContent = 'No run yet. The verified lab run behind this page: ideal ~94% vs noisy backend ~83% over 4,096 shots at k = 2.';
+        render();
+      });
+      render();
+    </script>
+  </body>
+</html>
