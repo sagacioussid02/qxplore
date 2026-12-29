@@ -63,19 +63,23 @@ class CircuitRequest(BaseModel):
 
 
 @router.post("/gates")
-async def toffoli_handler(req: GateRequest):
+async def multi_qubit_gate_handler(req: GateRequest):
     """Apply a multi-qubit gate (e.g., Toffoli) to a quantum circuit.
-    
+
+    This endpoint is designed as a general multi-qubit gate dispatch surface.
+    Currently supports Toffoli (CCX); future gates (CZ, CCZ variants) will route here.
+
     Request:
     {
         "gate": "toffoli",
         "targets": [0, 1, 2]
     }
-    
+
     Returns the unitary matrix for the requested gate.
+    Full endpoint path: POST /api/quantum/gates
     """
     gate_type = req.gate.lower()
-    
+
     if gate_type == "toffoli":
         if len(req.targets) != 3:
             raise HTTPException(400, "Toffoli gate requires exactly 3 target qubits [control1, control2, target]")
