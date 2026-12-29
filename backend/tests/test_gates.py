@@ -27,7 +27,7 @@ def test_toffoli_gate_shape():
 
 def test_toffoli_flip_110_to_111():
     """Test that Toffoli gate flips |110⟩ to |111⟩.
-    
+
     The computational basis ordering is |000⟩=0, |001⟩=1, ..., |110⟩=6, |111⟩=7.
     State |110⟩ corresponds to index 6.
     State |111⟩ corresponds to index 7.
@@ -39,20 +39,20 @@ def test_toffoli_flip_110_to_111():
     # Create state vector |110⟩
     state = np.zeros(8, dtype=complex)
     state[6] = 1.0  # |110⟩ is basis state at index 6
-    
+
     # Apply Toffoli gate
     result_state = matrix @ state
-    
+
     # Expected result: |111⟩ at index 7
     expected = np.zeros(8, dtype=complex)
     expected[7] = 1.0
-    
+
     # Verify result matches expected
     np.testing.assert_array_almost_equal(result_state, expected)
 
 def test_toffoli_identity_on_110_control():
     """Test that Toffoli gate leaves target unchanged when at least one control is |0⟩.
-    
+
     For state |010⟩, control qubits are |01⟩, so target should not flip.
     State |010⟩ corresponds to index 2.
     """
@@ -60,13 +60,45 @@ def test_toffoli_identity_on_110_control():
     # Create state vector |010⟩
     state = np.zeros(8, dtype=complex)
     state[2] = 1.0
-    
+
     # Apply Toffoli gate
     result_state = matrix @ state
-    
+
     # Expected result: state remains |010⟩ since not both controls are |1⟩
     expected = np.zeros(8, dtype=complex)
     expected[2] = 1.0
-    
+
     # Verify result matches expected
     np.testing.assert_array_almost_equal(result_state, expected)
+
+def test_gates_endpoint_toffoli():
+    """Integration test: verify the /api/gates endpoint returns correct Toffoli matrix.
+    
+    This test validates that:
+    1. The endpoint accepts {"gate": "toffoli", "targets": [0, 1, 2]}
+    2. It returns a GateResponse with the correct matrix, shape, and dtype
+    3. The returned matrix matches the expected 8×8 unitary matrix
+    """
+    from backend.routers.quantum import get_gate, GateRequest
+    import asyncio
+    
+    # Create a request for the Toffoli gate
+    req = GateRequest(gate="toffoli", targets=[0, 1, 2])
+    
+    # Call the endpoint
+    response = asyncio.run(get_gate(req))
+    
+    # Verify response structure
+    assert response.gate_name == "toffoli"
+    assert response.shape == [8, 8]
+    assert response.dtype == "complex128"
+    
+    # Verify matrix is returned as list of lists
+    assert isinstance(response.matrix, list)
+    assert len(response.matrix) == 8
+    assert all(len(row) == 8 for row in response.matrix)
+    
+    # Convert to numpy array and compare with expected matrix
+    matrix_array = np.array(response.matrix, dtype=complex)
+    expected_matrix = ToffoliGate()
+    np.testing.assert_array_almost_equal(matrix_array, expected_matrix)
