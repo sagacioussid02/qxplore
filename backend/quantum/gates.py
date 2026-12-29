@@ -30,3 +30,22 @@ def RzGate(theta: float) -> np.ndarray:
         [math.e ** (-0.5j * theta), 0],
         [0, math.e ** (0.5j * theta)]
     ], dtype=complex)
+
+
+def ToffoliGate() -> np.ndarray:
+    """Three-qubit Toffoli gate (controlled-controlled-NOT, CCX).
+    
+    Flips the target qubit (qubit 2) if both control qubits (qubits 0 and 1) are |1⟩.
+    Identity matrix except it swaps |110⟩ ↔ |111⟩.
+    Unitary matrix in computational basis |000⟩ through |111⟩.
+    """
+    return np.array([
+        [1, 0, 0, 0, 0, 0, 0, 0],
+        [0, 1, 0, 0, 0, 0, 0, 0],
+        [0, 0, 1, 0, 0, 0, 0, 0],
+        [0, 0, 0, 1, 0, 0, 0, 0],
+        [0, 0, 0, 0, 1, 0, 0, 0],
+        [0, 0, 0, 0, 0, 1, 0, 0],
+        [0, 0, 0, 0, 0, 0, 0, 1],
+        [0, 0, 0, 0, 0, 0, 1, 0]
+    ], dtype=complex)
