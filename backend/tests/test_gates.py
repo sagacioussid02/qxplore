@@ -72,33 +72,38 @@ def test_toffoli_identity_on_110_control():
     np.testing.assert_array_almost_equal(result_state, expected)
 
 def test_gates_endpoint_toffoli():
-    """Integration test: verify the /api/gates endpoint returns correct Toffoli matrix.
-    
+    """Integration test: verify the /quantum/gates endpoint returns correct Toffoli matrix.
+
     This test validates that:
     1. The endpoint accepts {"gate": "toffoli", "targets": [0, 1, 2]}
     2. It returns a GateResponse with the correct matrix, shape, and dtype
-    3. The returned matrix matches the expected 8×8 unitary matrix
+    3. Complex matrix elements are properly serialized as ComplexNumber objects
+    4. The returned matrix deserializes back to the expected 8×8 unitary matrix
     """
-    from backend.routers.quantum import get_gate, GateRequest
+    from backend.routers.quantum import get_gate, GateRequest, ComplexNumber
     import asyncio
-    
+
     # Create a request for the Toffoli gate
     req = GateRequest(gate="toffoli", targets=[0, 1, 2])
-    
+
     # Call the endpoint
     response = asyncio.run(get_gate(req))
-    
+
     # Verify response structure
     assert response.gate_name == "toffoli"
     assert response.shape == [8, 8]
     assert response.dtype == "complex128"
-    
-    # Verify matrix is returned as list of lists
+
+    # Verify matrix is returned as list of lists of ComplexNumber objects
     assert isinstance(response.matrix, list)
     assert len(response.matrix) == 8
     assert all(len(row) == 8 for row in response.matrix)
-    
-    # Convert to numpy array and compare with expected matrix
-    matrix_array = np.array(response.matrix, dtype=complex)
+    assert all(isinstance(element, ComplexNumber) for row in response.matrix for element in row)
+
+    # Convert ComplexNumber objects back to numpy complex array for comparison
+    matrix_array = np.array(
+        [[complex(element.real, element.imag) for element in row] for row in response.matrix],
+        dtype=complex
+    )
     expected_matrix = ToffoliGate()
     np.testing.assert_array_almost_equal(matrix_array, expected_matrix)

@@ -69,6 +69,15 @@ async def run_circuit(req: CircuitRequest):
     return build_and_run(req.num_qubits, gates_dicts)
 
 
+class ComplexNumber(BaseModel):
+    """Represents a complex number as separate real and imaginary parts.
+    
+    JSON-serializable representation of complex values for use in quantum gate matrices.
+    """
+    real: float
+    imag: float
+
+
 class GateRequest(BaseModel):
     """Request to retrieve a quantum gate unitary matrix."""
     gate: str
@@ -76,9 +85,13 @@ class GateRequest(BaseModel):
 
 
 class GateResponse(BaseModel):
-    """Response containing the quantum gate unitary matrix."""
+    """Response containing the quantum gate unitary matrix.
+    
+    Complex matrix elements are represented as ComplexNumber objects with separate
+    real and imaginary parts for JSON serialization.
+    """
     gate_name: str
-    matrix: list[list[float]]
+    matrix: list[list[ComplexNumber]]
     shape: list[int]
     dtype: str
 
@@ -86,27 +99,27 @@ class GateResponse(BaseModel):
 @router.post("/gates", response_model=GateResponse)
 async def get_gate(req: GateRequest):
     """Retrieve the unitary matrix for a quantum gate.
-    
+
     Accepts gate name and optional target qubits.
-    Returns the unitary matrix as a list of lists.
-    
+    Returns the unitary matrix as a list of lists of ComplexNumber objects.
+
     Example:
         POST /quantum/gates
         {"gate": "toffoli", "targets": [0, 1, 2]}
     """
     gate_name = req.gate.lower()
-    
+
     # Map gate names to constructors
     gate_constructors = {
         "toffoli": ToffoliGate,
     }
-    
+
     if gate_name not in gate_constructors:
         raise HTTPException(
             status_code=400,
             detail=f"Unknown gate type: {gate_name}. Supported gates: {list(gate_constructors.keys())}"
         )
-    
+
     # Validate targets if provided
     if req.targets is not None:
         if not isinstance(req.targets, list):
@@ -114,24 +127,46 @@ async def get_gate(req: GateRequest):
         for target in req.targets:
             if not isinstance(target, int) or target < 0:
                 raise HTTPException(status_code=400, detail="All targets must be non-negative integers")
-    
+
     try:
         # Get the gate constructor and build the unitary matrix
         gate_constructor = gate_constructors[gate_name]
         matrix = gate_constructor()
-        
-        # Convert numpy array to list of lists for JSON serialization
-        matrix_list = matrix.tolist()
-        
+
+        # Convert numpy array to list of lists of ComplexNumber objects
+        # This handles both real and complex matrix elements uniformly
+        matrix_list = []
+        for row in matrix:
+            complex_row = []
+            for element in row:
+                # Handle both real and complex numpy types
+                if isinstance(element, (complex, np.complexfloating)):
+                    complex_row.append(ComplexNumber(real=float(element.real), imag=float(element.imag)))
+                else:
+                    complex_row.append(ComplexNumber(real=float(element), imag=0.0))
+            matrix_list.append(complex_row)
+
         return GateResponse(
             gate_name=gate_name,
             matrix=matrix_list,
             shape=list(matrix.shape),
             dtype=str(matrix.dtype)
         )
+    except KeyError as ke:
+        log.error(f"Gate {gate_name} not found in constructors: {ke}")
+        raise HTTPException(
+            status_code=400,
+            detail=f"Unknown gate type: {gate_name}"
+        )
+    except (TypeError, ValueError) as ve:
+        log.error(f"Invalid request for gate {gate_name}: {ve}")
+        raise HTTPException(
+            status_code=400,
+            detail=f"Invalid request: {str(ve)}"
+        )
     except Exception as e:
-        log.error(f"Error retrieving gate {gate_name}: {str(e)}")
+        log.error(f"Unexpected error retrieving gate {gate_name}: {type(e).__name__}: {e}")
         raise HTTPException(
             status_code=500,
-            detail=f"Error retrieving gate: {str(e)}"
+            detail=f"Internal server error retrieving gate: {type(e).__name__}"
         )
