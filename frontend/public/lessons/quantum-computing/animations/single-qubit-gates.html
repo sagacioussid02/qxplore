@@ -267,7 +267,7 @@
   </head>
   <body>
     <main class="stage" aria-label="Animation: apply single-qubit gates to a qubit and watch its state turn">
-      <p class="caption"><span class="step">1 / 3</span> &nbsp;Pick a gate — every gate is a reversible turn</p>
+      <p class="caption"><span class="step">1 / 4</span> &nbsp;Pick a gate — every gate is a reversible turn</p>
       <p class="sub">A gate rotates the qubit on the Bloch sphere. <b>X</b> flips the bit
         (|0&rang; &harr; |1&rang;), <b>Z</b> flips the phase (Z|1&rang; = &minus;|1&rang;),
         <b>Y</b> does both, <b>H</b> mixes, <b>S</b> is a quarter-turn of phase and
@@ -312,7 +312,7 @@
         <button class="chip ghost" type="button" id="presetSS">Try it: S, S from |+&rang;</button>
       </div>
 
-      <p class="caption"><span class="step">2 / 3</span> &nbsp;Read the state — vector and Bloch angles</p>
+      <p class="caption"><span class="step">2 / 4</span> &nbsp;Read the state — vector and Bloch angles</p>
       <p class="sub">Amplitudes can be complex — the <i>i</i> in S and T is a real part of
         the state, not a decoration. &theta; sets the probabilities
         (P(0) = cos&sup2;(&theta;/2)); &phi; is the phase, which a plain measurement
@@ -338,7 +338,7 @@
         </div>
       </div>
 
-      <p class="caption"><span class="step">3 / 3</span> &nbsp;Measure it — many times</p>
+      <p class="caption"><span class="step">3 / 4</span> &nbsp;Measure it — many times</p>
       <p class="sub">One measurement gives one outcome, not the mix. To see the probabilities,
         prepare the same state and measure it over and over. Each click below
         re-prepares your circuit from scratch, then measures once.</p>
@@ -358,6 +358,51 @@
         The Z changed nothing a direct measurement could see, yet it flipped the
         final answer. Also try <b>S, S from |+&rang;</b>: two quarter-turns make a
         Z, so |+&rang; becomes |&minus;&rang;.</p>
+
+      <p class="caption" style="margin-top: 22px"><span class="step">4 / 4</span> &nbsp;Part 2 rotation lab — build a point, then turn it</p>
+      <p class="sub">Set the two angles and the point is built for you:
+        <b>Ry(&theta;)</b> swings it down from the north pole, <b>Rz(&phi;)</b> swings it
+        around the equator. Then press a named gate and watch it act as the rotation it
+        really is — <b>X = Rx(180&deg;)</b>, <b>Z = Rz(180&deg;)</b>, <b>S = Rz(90&deg;)</b>,
+        <b>T = Rz(45&deg;)</b>, <b>H = a half-turn about the diagonal (x+z) axis</b> —
+        each equal to the gate up to a global phase no measurement can see.
+        Sweep &phi; and notice: the point travels, the probabilities never move.</p>
+
+      <div class="slider-row">
+        <label for="rotTheta">&theta; (Ry)</label>
+        <input type="range" id="rotTheta" min="0" max="180" step="5" value="60" />
+        <output id="rotThetaVal" for="rotTheta">60&deg;</output>
+      </div>
+      <div class="slider-row">
+        <label for="rotPhi">&phi; (Rz)</label>
+        <input type="range" id="rotPhi" min="0" max="360" step="15" value="90" />
+        <output id="rotPhiVal" for="rotPhi">90&deg;</output>
+      </div>
+
+      <p class="state" id="rotState" aria-live="polite">|&psi;&rang; = 0.87|0&rang; + 0.50i|1&rang;</p>
+      <p class="state-sub" id="rotBloch">Bloch vector r = (0.00, 0.87, 0.50), |r| = 1.00 — a pure state sits ON the sphere.</p>
+
+      <div class="bars">
+        <div class="bar-row">
+          <div class="bar-head"><span>P(0) = cos&sup2;(&theta;/2)</span><span class="pct" id="rotPct0">75%</span></div>
+          <div class="bar-track"><div class="bar-fill f0" id="rotBar0" style="width: 75%"></div></div>
+        </div>
+        <div class="bar-row">
+          <div class="bar-head"><span>P(1) = sin&sup2;(&theta;/2)</span><span class="pct" id="rotPct1">25%</span></div>
+          <div class="bar-track"><div class="bar-fill f1" id="rotBar1" style="width: 25%"></div></div>
+        </div>
+      </div>
+
+      <div class="controls" role="group" aria-label="Apply a gate as its rotation">
+        <button class="chip gate" type="button" id="rotGateX">X</button>
+        <button class="chip gate" type="button" id="rotGateZ">Z</button>
+        <button class="chip gate" type="button" id="rotGateS">S</button>
+        <button class="chip gate" type="button" id="rotGateT">T</button>
+        <button class="chip gate" type="button" id="rotGateH">H</button>
+        <button class="chip ghost" type="button" id="rotReset">Reset point</button>
+      </div>
+
+      <p class="tally" id="rotNote">Worked example loaded: &theta; = 60&deg;, &phi; = 90&deg; — the state (√3/2)|0&rang; + (i/2)|1&rang;, Bloch vector (0, √3/2, 1/2). Press S or T and the point turns about the z-axis while P(0)/P(1) stay at 75% / 25%.</p>
     </main>
 
     <script>
@@ -622,6 +667,63 @@
       });
 
       setStart("0");
+
+      // ---- Part 2 rotation lab ----
+      (function () {
+        var r = [0, 0, 1];
+        function $(id) { return document.getElementById(id); }
+        function fmt(x) { return (x < 0 ? "\u2212" : "") + Math.abs(x).toFixed(2); }
+        function fmtSigned(x) { return (x < 0 ? "\u2212" : "+") + Math.abs(x).toFixed(2); }
+        function fromAngles() {
+          var th = parseFloat($("rotTheta").value) * Math.PI / 180;
+          var ph = parseFloat($("rotPhi").value) * Math.PI / 180;
+          r = [Math.sin(th) * Math.cos(ph), Math.sin(th) * Math.sin(ph), Math.cos(th)];
+          $("rotThetaVal").innerHTML = $("rotTheta").value + "&deg;";
+          $("rotPhiVal").innerHTML = $("rotPhi").value + "&deg;";
+        }
+        function rotate(axis, deg) {
+          var a = deg * Math.PI / 180, c = Math.cos(a), s = Math.sin(a);
+          var k = axis, v = r;
+          var cross = [k[1] * v[2] - k[2] * v[1], k[2] * v[0] - k[0] * v[2], k[0] * v[1] - k[1] * v[0]];
+          var dot = k[0] * v[0] + k[1] * v[1] + k[2] * v[2];
+          r = [
+            v[0] * c + cross[0] * s + k[0] * dot * (1 - c),
+            v[1] * c + cross[1] * s + k[1] * dot * (1 - c),
+            v[2] * c + cross[2] * s + k[2] * dot * (1 - c)
+          ];
+        }
+        function render(note) {
+          var z = Math.max(-1, Math.min(1, r[2]));
+          var th = Math.acos(z), ph = Math.atan2(r[1], r[0]);
+          if (ph < 0) ph += 2 * Math.PI;
+          var a0 = Math.cos(th / 2), a1 = Math.sin(th / 2);
+          var re = a1 * Math.cos(ph), im = a1 * Math.sin(ph);
+          var amp1 = Math.abs(re) < 0.005 && Math.abs(im) < 0.005 ? "0.00"
+            : fmt(re) + (Math.abs(im) < 0.005 ? "" : fmtSigned(im) + "i");
+          if (Math.abs(re) < 0.005 && Math.abs(im) >= 0.005) amp1 = fmt(im) + "i";
+          $("rotState").innerHTML = "|&psi;&rang; = " + a0.toFixed(2) + "|0&rang; + " + amp1 + "|1&rang;" +
+            " &nbsp;(&theta; = " + Math.round(th * 180 / Math.PI) + "&deg;, &phi; = " + Math.round(ph * 180 / Math.PI) + "&deg;)";
+          var len = Math.sqrt(r[0] * r[0] + r[1] * r[1] + r[2] * r[2]);
+          $("rotBloch").innerHTML = "Bloch vector r = (" + fmt(r[0]) + ", " + fmt(r[1]) + ", " + fmt(r[2]) +
+            "), |r| = " + len.toFixed(2) + " — a pure state sits ON the sphere.";
+          var p0 = (1 + r[2]) / 2, p1 = 1 - p0;
+          $("rotBar0").style.width = (p0 * 100).toFixed(1) + "%";
+          $("rotBar1").style.width = (p1 * 100).toFixed(1) + "%";
+          $("rotPct0").textContent = Math.round(p0 * 100) + "%";
+          $("rotPct1").textContent = Math.round(p1 * 100) + "%";
+          if (note) $("rotNote").innerHTML = note;
+        }
+        $("rotTheta").addEventListener("input", function () { fromAngles(); render("Point rebuilt from the sliders: Ry(&theta;) then Rz(&phi;). &theta; alone sets the probabilities; &phi; only chooses where around the equator the point sits."); });
+        $("rotPhi").addEventListener("input", function () { fromAngles(); render("Only &phi; changed: the point swung around the equator, and P(0)/P(1) did not move — phase is invisible to a plain measurement."); });
+        $("rotGateX").addEventListener("click", function () { rotate([1, 0, 0], 180); render("<b>X applied as Rx(180&deg;)</b> — a half-turn about the x-axis. The point flipped top-to-bottom: P(0) and P(1) swapped."); });
+        $("rotGateZ").addEventListener("click", function () { rotate([0, 0, 1], 180); render("<b>Z applied as Rz(180&deg;)</b> — a half-turn about the z-axis. The probabilities are untouched; only the phase moved."); });
+        $("rotGateS").addEventListener("click", function () { rotate([0, 0, 1], 90); render("<b>S applied as Rz(90&deg;)</b> — a quarter-turn about the z-axis. Two S gates in a row would make a Z."); });
+        $("rotGateT").addEventListener("click", function () { rotate([0, 0, 1], 45); render("<b>T applied as Rz(45&deg;)</b> — an eighth-turn about the z-axis. Two T gates make an S, four make a Z."); });
+        $("rotGateH").addEventListener("click", function () { var d = 1 / Math.sqrt(2); rotate([d, 0, d], 180); render("<b>H applied as a half-turn about the diagonal (x+z)/&radic;2 axis</b> — the one named gate that is not a turn about a coordinate axis."); });
+        $("rotReset").addEventListener("click", function () { fromAngles(); render("Point reset to the slider angles."); });
+        fromAngles();
+        render();
+      })();
     </script>
   </body>
 </html>

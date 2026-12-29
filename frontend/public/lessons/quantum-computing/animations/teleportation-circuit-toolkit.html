@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>Teleportation + Circuit Toolkit — Animation</title>
+    <style>
+      :root { --bg:#f6f4ef; --surface:#ffffff; --ink:#1d2430; --ink-soft:#5a6472; --line:#e3ded2; --accent:#2e6f8e; --good:#3e7d4e; --bad:#b3402e; --warn:#b07d2b; }
+      @media (prefers-color-scheme: dark) { :root { --bg:#14161a; --surface:#1e2126; --ink:#ece9e2; --ink-soft:#a7aeb9; --line:#33373f; --accent:#6db3d8; --good:#6fbf82; --bad:#e07a63; --warn:#d8a95c; } }
+      * { box-sizing:border-box; } html,body{margin:0;padding:0;}
+      body { background:var(--bg); color:var(--ink); font-family:"Avenir Next","Segoe UI",system-ui,-apple-system,sans-serif; min-height:100svh; display:flex; align-items:flex-start; justify-content:center; padding:24px 16px; }
+      .stage { width:100%; max-width:640px; background:var(--surface); border:1px solid var(--line); border-radius:14px; padding:28px 26px 24px; text-align:center; }
+      .caption { font-size:15px; font-weight:600; letter-spacing:.02em; color:var(--ink-soft); margin:0 0 6px; }
+      .sub { font-size:13.5px; color:var(--ink-soft); margin:0 0 14px; line-height:1.55; } .sub b{color:var(--ink);}
+      .controls { display:flex; gap:8px; justify-content:center; flex-wrap:wrap; margin:4px 0 14px; }
+      .chip { border:1px solid var(--accent); background:transparent; color:var(--accent); font:inherit; font-size:14px; font-weight:600; border-radius:999px; padding:7px 13px; cursor:pointer; }
+      .chip:hover,.chip.active { background:var(--accent); color:#fff; }
+      .panel { border:1px solid var(--line); border-radius:10px; padding:14px 16px; margin:14px 0; text-align:left; }
+      .panel h3 { margin:0 0 8px; font-size:14px; color:var(--accent); letter-spacing:.02em; }
+      .panel p { margin:6px 0; font-size:13.5px; line-height:1.55; color:var(--ink-soft); } .panel p b{color:var(--ink);}
+      .rows{margin:10px 0 2px;} .row{display:flex; justify-content:space-between; gap:12px; padding:5px 2px; font-size:13.5px; border-bottom:1px dashed var(--line);} .row:last-child{border-bottom:none;}
+      .row .k{color:var(--ink-soft);} .row .v{font-weight:600; text-align:right; max-width:64%;}
+      .verdict { font-size:13.5px; line-height:1.55; margin:6px 0 0; text-align:center; } .verdict.good{color:var(--good);} .verdict.warn{color:var(--warn);} .verdict.bad{color:var(--bad);}
+      input[type=range]{width:min(320px,80%); accent-color:var(--accent);}
+      .barwrap{display:flex;align-items:center;gap:8px;margin:4px 0;font-size:12.5px;} .barwrap .lbl{width:86px;text-align:right;font-family:ui-monospace,Menlo,monospace;} .bar{flex:1;height:12px;background:var(--line);border-radius:6px;overflow:hidden;} .bar i{display:block;height:100%;background:var(--accent);} .bar i.best{background:var(--good);}
+      code,pre{font-family:ui-monospace,Menlo,Consolas,monospace; font-size:12.5px;}
+      pre{background:var(--bg); border:1px solid var(--line); border-radius:8px; padding:10px 12px; overflow-x:auto; text-align:left; line-height:1.5;}
+    </style>
+  </head>
+  <body>
+    <div class="stage">
+      <p class="caption">TOOLKIT LAB — BUILD IT ONCE, REUSE IT EVERYWHERE</p>
+      <p class="sub">Lesson 10 taught teleportation; its Part 2 enrichment verified it in code. This mini-project turns that one-off code into a <b>toolkit</b>: four small helpers with names, jobs, and tests — so the next circuit is a few calls, not a copy-paste.</p>
+
+      <div class="panel">
+        <h3>PART 1 — THE FOUR HELPERS</h3>
+        <div class="controls" id="helperChips"></div>
+        <div class="rows">
+          <div class="row"><span class="k">Job</span><span class="v" id="hJob"></span></div>
+          <div class="row"><span class="k">Tested by</span><span class="v" id="hTest"></span></div>
+        </div>
+        <pre id="hCode"></pre>
+      </div>
+
+      <div class="panel">
+        <h3>PART 2 — TELEPORT ANY STATE WITH ONE CALL, VERIFIED LIVE</h3>
+        <p>Drag <b>θ</b> and <b>φ</b> to pick a target state. The lab runs the toolkit's deferred-measurement teleport circuit on a real 3-qubit state vector and computes <b>Bob's fidelity</b> against your target — live, at every angle.</p>
+        <p style="text-align:center">θ: <b id="thLabel">60°</b> &nbsp; φ: <b id="phLabel">90°</b></p>
+        <div style="text-align:center"><input type="range" id="theta" min="0" max="180" step="5" value="60" /></div>
+        <div style="text-align:center"><input type="range" id="phi" min="0" max="360" step="15" value="90" /></div>
+        <div class="rows">
+          <div class="row"><span class="k">Target P(0) / P(1)</span><span class="v" id="tProbs"></span></div>
+          <div class="row"><span class="k">Bob's fidelity vs target</span><span class="v" id="tFid"></span></div>
+        </div>
+        <div class="barwrap"><span class="lbl">P(0)</span><span class="bar"><i id="bar0"></i></span><span id="bar0v"></span></div>
+        <div class="barwrap"><span class="lbl">P(1)</span><span class="bar"><i id="bar1"></i></span><span id="bar1v"></span></div>
+        <p class="verdict good" id="fidNote"></p>
+      </div>
+
+      <div class="panel">
+        <h3>PART 3 — THE REUSE LEDGER</h3>
+        <p>Hand-writing one teleport demo (prep, Bell pair, Bell-basis step, corrections, plus an exact check) costs about <b>14 lines, every time</b>. With the toolkit each new demo costs <b>2 lines</b> (one <code>teleport()</code> call, one <code>verify</code> call) — after a one-time <b>20 lines</b> to write the helpers. Add demos and watch the toolkit pull ahead.</p>
+        <div class="controls">
+          <button class="chip" id="addDemo">Add a demo</button>
+          <button class="chip" id="resetDemos">Reset</button>
+        </div>
+        <div class="rows">
+          <div class="row"><span class="k">Demos built</span><span class="v" id="dCount">0</span></div>
+          <div class="row"><span class="k">Hand-written total</span><span class="v" id="dHand">0 lines</span></div>
+          <div class="row"><span class="k">Toolkit total</span><span class="v" id="dTool">0 lines</span></div>
+        </div>
+        <p class="verdict" id="dNote"></p>
+      </div>
+    </div>
+    <script>
+      var HELPERS=[
+        {id:'prep',name:'prep_state',job:'Put one qubit into cos(θ/2)|0⟩ + e^{iφ} sin(θ/2)|1⟩',test:'Statevector matches the hand-computed amplitudes',code:'def prep_state(qc, q, theta, phi):\n    qc.ry(theta, q)\n    qc.rz(phi, q)'},
+        {id:'bell',name:'bell_pair',job:'Make a Φ⁺ pair on two qubits (H, then CNOT)',test:'Only 00 and 11 appear; concurrence = 1',code:'def bell_pair(qc, a, b):\n    qc.h(a)\n    qc.cx(a, b)'},
+        {id:'tele',name:'teleport',job:'Full deferred-measurement teleport: prep + pair + Bell-basis step + controlled corrections',test:'Bob\u2019s reduced-state fidelity vs the target = 1.000000',code:'def teleport(theta, phi):\n    qc = QuantumCircuit(3)\n    prep_state(qc, 0, theta, phi)\n    bell_pair(qc, 1, 2)\n    qc.cx(0, 1); qc.h(0)\n    qc.cx(1, 2); qc.cz(0, 2)\n    return qc'},
+        {id:'ver',name:'verify_teleport',job:'Trace out Alice\u2019s qubits and score Bob against the target — the test every demo runs',test:'Returns 1.000000 for the three demo states in this lesson',code:'def verify_teleport(theta, phi):\n    sv = Statevector.from_instruction(teleport(theta, phi))\n    bob = partial_trace(DensityMatrix(sv), [0, 1])\n    return state_fidelity(DensityMatrix(target(theta, phi)), bob)'}
+      ];
+      var helper='tele';
+      function renderHelpers(){
+        var c=document.getElementById('helperChips'); c.innerHTML='';
+        HELPERS.forEach(function(h){ var b=document.createElement('button'); b.className='chip'+(h.id===helper?' active':''); b.textContent=h.name; b.onclick=function(){helper=h.id; renderHelpers();}; c.appendChild(b); });
+        var h=HELPERS.filter(function(x){return x.id===helper;})[0];
+        document.getElementById('hJob').textContent=h.job;
+        document.getElementById('hTest').textContent=h.test;
+        document.getElementById('hCode').textContent=h.code;
+      }
+      // --- tiny complex statevector, 3 qubits, bit q = qubit q ---
+      function cxAdd(a,b){return [a[0]+b[0],a[1]+b[1]];}
+      function cxMul(a,b){return [a[0]*b[0]-a[1]*b[1],a[0]*b[1]+a[1]*b[0]];}
+      function apply1(st,q,m){
+        var out=st.map(function(z){return z.slice();});
+        for(var i=0;i<8;i++){ if(((i>>q)&1)===0){ var j=i|(1<<q);
+          out[i]=cxAdd(cxMul(m[0][0],st[i]),cxMul(m[0][1],st[j]));
+          out[j]=cxAdd(cxMul(m[1][0],st[i]),cxMul(m[1][1],st[j]));
+        }}
+        return out;
+      }
+      function applyCX(st,c,t){
+        var out=st.map(function(z){return z.slice();});
+        for(var i=0;i<8;i++){ if(((i>>c)&1)===1 && ((i>>t)&1)===0){ var j=i|(1<<t); var tmp=out[i]; out[i]=out[j]; out[j]=tmp; } }
+        return out;
+      }
+      function applyCZ(st,c,t){
+        var out=st.map(function(z){return z.slice();});
+        for(var i=0;i<8;i++){ if(((i>>c)&1)===1 && ((i>>t)&1)===1){ out[i]=[-out[i][0],-out[i][1]]; } }
+        return out;
+      }
+      var SQ=Math.SQRT1_2;
+      var Hm=[[[SQ,0],[SQ,0]],[[SQ,0],[-SQ,0]]];
+      function renderTeleport(){
+        var th=parseFloat(document.getElementById('theta').value), ph=parseFloat(document.getElementById('phi').value);
+        document.getElementById('thLabel').textContent=th+'°';
+        document.getElementById('phLabel').textContent=ph+'°';
+        var thr=th*Math.PI/180, phr=ph*Math.PI/180;
+        var co=Math.cos(thr/2), si=Math.sin(thr/2);
+        var target=[[co,0],[si*Math.cos(phr),si*Math.sin(phr)]];
+        var p0=co*co, p1=si*si;
+        var st=[[1,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0]];
+        var Ry=[[ [co,0],[-si,0] ],[ [si,0],[co,0] ]];
+        var Rz=[[ [Math.cos(-phr/2),Math.sin(-phr/2)],[0,0] ],[ [0,0],[Math.cos(phr/2),Math.sin(phr/2)] ]];
+        // Rz(phi) = diag(e^{-i phi/2}, e^{i phi/2}); with ry then rz the |1> amplitude gains e^{i phi}
+        st=apply1(st,0,Ry); st=apply1(st,0,Rz);
+        st=apply1(st,1,Hm); st=applyCX(st,1,2);
+        st=applyCX(st,0,1); st=apply1(st,0,Hm);
+        st=applyCX(st,1,2); st=applyCZ(st,0,2);
+        // Bob = qubit 2: rho[b][b'] = sum over q0,q1 of amp * conj(amp')
+        var rho=[[ [0,0],[0,0] ],[ [0,0],[0,0] ]];
+        for(var b=0;b<2;b++) for(var bp=0;bp<2;bp++){ var s=[0,0];
+          for(var rest=0;rest<4;rest++){ var i=rest|(b<<2), j=rest|(bp<<2);
+            var a=st[i], c2=st[j]; s=cxAdd(s,[a[0]*c2[0]+a[1]*c2[1], a[1]*c2[0]-a[0]*c2[1]]);
+          } rho[b][bp]=s; }
+        // fidelity for pure target: <psi|rho|psi>
+        var fid=0;
+        for(var x=0;x<2;x++) for(var y=0;y<2;y++){ var t=cxMul([target[x][0],-target[x][1]], cxMul(rho[x][y], target[y])); fid+=t[0]; }
+        document.getElementById('tProbs').textContent=(p0*100).toFixed(1)+'% / '+(p1*100).toFixed(1)+'%';
+        document.getElementById('tFid').textContent=fid.toFixed(6);
+        document.getElementById('bar0').style.width=Math.round(p0*100)+'%';
+        document.getElementById('bar1').style.width=Math.round(p1*100)+'%';
+        document.getElementById('bar0v').textContent=(p0*100).toFixed(1)+'%';
+        document.getElementById('bar1v').textContent=(p1*100).toFixed(1)+'%';
+        document.getElementById('fidNote').textContent='Fidelity '+fid.toFixed(6)+' at θ='+th+'°, φ='+ph+'° — one toolkit call, exact at every angle. The phase φ is invisible in the bars; the fidelity check is what proves it survived.';
+      }
+      var demos=0;
+      function renderDemos(){
+        document.getElementById('dCount').textContent=demos;
+        document.getElementById('dHand').textContent=(demos*14)+' lines';
+        document.getElementById('dTool').textContent=(demos===0?0:20+demos*2)+' lines';
+        var n=document.getElementById('dNote');
+        if(demos===0){ n.className='verdict'; n.textContent='No demos yet — add the first one.'; }
+        else if(demos===1){ n.className='verdict warn'; n.textContent='One demo: hand-writing still wins (14 vs 22). Toolkits pay off on reuse, not first use.'; }
+        else if(demos===2){ n.className='verdict warn'; n.textContent='Two demos: 28 hand-written vs 24 toolkit — the toolkit has just pulled ahead.'; }
+        else { n.className='verdict good'; n.textContent=demos+' demos: '+(demos*14)+' hand-written vs '+(20+demos*2)+' toolkit lines — and every demo runs the same verified code, so a fix lands everywhere at once.'; }
+      }
+      document.getElementById('theta').addEventListener('input',renderTeleport);
+      document.getElementById('phi').addEventListener('input',renderTeleport);
+      document.getElementById('addDemo').onclick=function(){demos++; renderDemos();};
+      document.getElementById('resetDemos').onclick=function(){demos=0; renderDemos();};
+      renderHelpers(); renderTeleport(); renderDemos();
+    </script>
+  </body>
+</html>

@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>Bernstein–Vazirani — Animation</title>
+    <style>
+      :root { --bg:#f6f4ef; --surface:#ffffff; --ink:#1d2430; --ink-soft:#5a6472; --line:#e3ded2; --accent:#2e6f8e; --good:#3e7d4e; --bad:#b3402e; --warn:#b07d2b; }
+      @media (prefers-color-scheme: dark) { :root { --bg:#14161a; --surface:#1e2126; --ink:#ece9e2; --ink-soft:#a7aeb9; --line:#33373f; --accent:#6db3d8; --good:#6fbf82; --bad:#e07a63; --warn:#d8a95c; } }
+      * { box-sizing:border-box; } html,body{margin:0;padding:0;}
+      body { background:var(--bg); color:var(--ink); font-family:"Avenir Next","Segoe UI",system-ui,-apple-system,sans-serif; min-height:100svh; display:flex; align-items:flex-start; justify-content:center; padding:24px 16px; }
+      .stage { width:100%; max-width:640px; background:var(--surface); border:1px solid var(--line); border-radius:14px; padding:28px 26px 24px; text-align:center; }
+      .caption { font-size:15px; font-weight:600; letter-spacing:.02em; color:var(--ink-soft); margin:0 0 6px; }
+      .sub { font-size:13.5px; color:var(--ink-soft); margin:0 0 14px; line-height:1.55; } .sub b{color:var(--ink);}
+      .controls { display:flex; gap:8px; justify-content:center; flex-wrap:wrap; margin:4px 0 14px; }
+      .chip { border:1px solid var(--accent); background:transparent; color:var(--accent); font:inherit; font-size:14px; font-weight:600; border-radius:999px; padding:7px 13px; cursor:pointer; }
+      .chip:hover,.chip.active { background:var(--accent); color:#fff; }
+      .panel { border:1px solid var(--line); border-radius:10px; padding:14px 16px; margin:14px 0; text-align:left; }
+      .panel h3 { margin:0 0 8px; font-size:14px; color:var(--accent); letter-spacing:.02em; }
+      .panel p { margin:6px 0; font-size:13.5px; line-height:1.55; color:var(--ink-soft); } .panel p b{color:var(--ink);}
+      .rows{margin:10px 0 2px;} .row{display:flex; justify-content:space-between; gap:12px; padding:5px 2px; font-size:13.5px; border-bottom:1px dashed var(--line);} .row:last-child{border-bottom:none;}
+      .row .k{color:var(--ink-soft);} .row .v{font-weight:600; text-align:right; max-width:64%;}
+      .verdict { font-size:13.5px; line-height:1.55; margin:6px 0 0; text-align:center; } .verdict.good{color:var(--good);} .verdict.warn{color:var(--warn);} .verdict.bad{color:var(--bad);}
+      .barwrap{display:flex;align-items:center;gap:8px;margin:4px 0;font-size:12.5px;} .barwrap .lbl{width:52px;text-align:right;font-family:ui-monospace,Menlo,monospace;} .bar{flex:1;height:12px;background:var(--line);border-radius:6px;overflow:hidden;} .bar i{display:block;height:100%;background:var(--accent);} .bar i.best{background:var(--good);}
+      code,pre{font-family:ui-monospace,Menlo,Consolas,monospace; font-size:12.5px;}
+      pre{background:var(--bg); border:1px solid var(--line); border-radius:8px; padding:10px 12px; overflow-x:auto; text-align:left; line-height:1.5;}
+      table{width:100%;border-collapse:collapse;font-size:12.5px;font-family:ui-monospace,Menlo,monospace;margin:8px 0;}
+      th,td{border:1px solid var(--line);padding:4px 6px;text-align:center;}
+      th{color:var(--ink-soft);font-weight:600;}
+      .neg{color:var(--bad);font-weight:700;}
+    </style>
+  </head>
+  <body>
+    <div class="stage">
+      <p class="caption">BERNSTEIN–VAZIRANI LAB — READ A WHOLE SECRET STRING IN ONE QUERY</p>
+      <p class="sub">Lesson 13's Deutsch–Jozsa circuit answered <b>one bit</b> about a hidden function (constant or balanced?). This one reads out a <b>whole hidden string</b>: the oracle hides a secret <b>s</b> and answers f(x) = s·x (mod 2) — the parity of the positions where both strings have a 1. Classically each query returns one bit, so an n-bit secret needs <b>n queries</b>. Quantum: <b>one</b>.</p>
+
+      <div class="panel">
+        <h3>PART 1 — PICK THE SECRET, SEE THE ORACLE'S PHASE TABLE</h3>
+        <p>Toggle the secret bits. The table shows, for every input x, f(x) = s·x mod 2 and the sign the phase oracle stamps on |x⟩. Watch the sign pattern change completely when one secret bit flips.</p>
+        <div class="controls" id="secretChips"></div>
+        <div class="rows">
+          <div class="row"><span class="k">Secret s</span><span class="v" id="sVal"></span></div>
+          <div class="row"><span class="k">Oracle rule</span><span class="v" id="sRule"></span></div>
+        </div>
+        <table id="phaseTable"></table>
+      </div>
+
+      <div class="panel">
+        <h3>PART 2 — RUN THE CIRCUIT (REAL 3-QUBIT STATE VECTOR)</h3>
+        <p>Step through: <b>spread</b> (H on all three qubits) → <b>oracle</b> (the phase table above, applied as signs) → <b>final H</b>. Interference lines every amplitude up on exactly one string — the secret itself.</p>
+        <div class="controls">
+          <button class="chip" id="stepBtn">Next step</button>
+          <button class="chip" id="runBtn">Run all steps</button>
+          <button class="chip" id="resetBtn">Reset</button>
+        </div>
+        <div class="rows">
+          <div class="row"><span class="k">Stage</span><span class="v" id="stageVal">Start — |000⟩</span></div>
+        </div>
+        <div id="bars"></div>
+        <div class="controls">
+          <button class="chip" id="measureBtn">Measure once</button>
+          <button class="chip" id="measure100Btn">Measure 100 fresh copies</button>
+        </div>
+        <p class="verdict" id="measureNote">Run the full circuit, then measure: the outcome is the secret, with certainty — not a lucky guess.</p>
+      </div>
+
+      <div class="panel">
+        <h3>PART 3 — THE CLASSICAL BILL</h3>
+        <p>A classical query returns <b>one bit</b>, and the secret has <b>n bits</b> — so no classical strategy can beat <b>n queries</b> (ask about one position at a time: f(100), f(010), f(001) read s bit by bit). The quantum circuit pays <b>1 query at every n</b>.</p>
+        <div class="rows">
+          <div class="row"><span class="k">n = 3 (this lab)</span><span class="v">classical 3 · quantum 1</span></div>
+          <div class="row"><span class="k">n = 8</span><span class="v">classical 8 · quantum 1</span></div>
+          <div class="row"><span class="k">n = 64</span><span class="v">classical 64 · quantum 1</span></div>
+          <div class="row"><span class="k">Honest note</span><span class="v">A linear gap, not exponential — the win is certainty in one pass, and the pattern (spread → phase oracle → interference) is the template Shor scales up.</span></div>
+        </div>
+      </div>
+    </div>
+    <script>
+      var secret=[1,0,1]; // worked example s = 101
+      var stage=0; // 0 start, 1 spread, 2 oracle, 3 final H
+      var amps=[1,0,0,0,0,0,0,0];
+      function bits(i){ return [(i>>2)&1,(i>>1)&1,i&1]; }
+      function dot(x){ var b=bits(x), d=0; for(var k=0;k<3;k++) d+=secret[k]*b[k]; return d%2; }
+      function fmt(a){ return (a<0?'\u2212':'+')+Math.abs(a).toFixed(3); }
+      function renderSecret(){
+        var c=document.getElementById('secretChips'); c.innerHTML='';
+        for(var k=0;k<3;k++){ (function(k){ var b=document.createElement('button'); b.className='chip'+(secret[k]?' active':''); b.textContent='s'+(k+1)+' = '+secret[k]; b.onclick=function(){ secret[k]=secret[k]?0:1; resetCircuit(); renderSecret(); }; c.appendChild(b); })(k); }
+        document.getElementById('sVal').textContent=secret.join('');
+        var terms=[]; for(var k=0;k<3;k++) if(secret[k]) terms.push('x'+(k+1));
+        document.getElementById('sRule').textContent= terms.length? ('f(x) = '+terms.join(' \u2295 ')+' (mod 2)') : 'f(x) = 0 for every x';
+        var t=document.getElementById('phaseTable');
+        var html='<tr><th>x</th><th>f(x)=s\u00b7x mod 2</th><th>phase stamped</th></tr>';
+        for(var x=0;x<8;x++){ var f=dot(x); html+='<tr><td>'+bits(x).join('')+'</td><td>'+f+'</td><td class="'+(f?'neg':'')+'">'+(f?'\u22121':'+1')+'</td></tr>'; }
+        t.innerHTML=html;
+      }
+      function applyHAll(){
+        var out=[0,0,0,0,0,0,0,0], s=Math.SQRT1_2;
+        for(var q=0;q<3;q++){ var bit=1<<(2-q); var nxt=out.slice();
+          for(var i=0;i<8;i++){ if((i&bit)===0){ var j=i|bit; nxt[i]=s*(amps[i]+amps[j]); nxt[j]=s*(amps[i]-amps[j]); } }
+          amps=nxt; out=amps.slice(); }
+      }
+      function applyOracle(){ for(var i=0;i<8;i++) if(dot(i)) amps[i]=-amps[i]; }
+      function resetCircuit(){ stage=0; amps=[1,0,0,0,0,0,0,0]; renderStage(); document.getElementById('measureNote').textContent='Run the full circuit, then measure: the outcome is the secret, with certainty — not a lucky guess.'; document.getElementById('measureNote').className='verdict'; }
+      var STAGES=['Start — |000\u27e9','After spread — every |x\u27e9 at +1/\u221a8','After oracle — signs = the phase table','After final H — interference has spoken'];
+      function renderStage(){
+        document.getElementById('stageVal').textContent=STAGES[stage];
+        var bars=document.getElementById('bars'); var html='';
+        for(var i=0;i<8;i++){ var p=amps[i]*amps[i]; var isS=(bits(i).join('')===secret.join(''));
+          html+='<div class="barwrap"><span class="lbl">|'+bits(i).join('')+'\u27e9</span><span class="bar"><i class="'+(stage===3&&isS?'best':'')+'" style="width:'+Math.round(p*100)+'%"></i></span><span>'+fmt(amps[i])+' \u00b7 '+(p*100).toFixed(1)+'%</span></div>'; }
+        bars.innerHTML=html;
+      }
+      function step(){
+        if(stage===0){ applyHAll(); stage=1; }
+        else if(stage===1){ applyOracle(); stage=2; }
+        else if(stage===2){ applyHAll(); stage=3; }
+        renderStage();
+      }
+      function measure(){
+        var r=Math.random(), acc=0, out=0;
+        for(var i=0;i<8;i++){ acc+=amps[i]*amps[i]; if(r<acc){ out=i; break; } out=i; }
+        return bits(out).join('');
+      }
+      document.getElementById('stepBtn').onclick=function(){ if(stage<3) step(); };
+      document.getElementById('runBtn').onclick=function(){ while(stage<3) step(); };
+      document.getElementById('resetBtn').onclick=function(){ resetCircuit(); };
+      document.getElementById('measureBtn').onclick=function(){
+        var m=measure(), n=document.getElementById('measureNote');
+        if(stage===3){ n.className='verdict good'; n.textContent='Measured '+m+' — exactly the secret s = '+secret.join('')+'. One oracle query, zero luck involved.'; }
+        else { n.className='verdict warn'; n.textContent='Measured '+m+' at stage '+(stage+1)+' of 4 — before the final H the secret is still spread across the signs. Finish the circuit first.'; }
+      };
+      document.getElementById('measure100Btn').onclick=function(){
+        var tally={}, k;
+        for(var t=0;t<100;t++){ var m=measure(); tally[m]=(tally[m]||0)+1; }
+        var keys=Object.keys(tally).sort(), parts=[];
+        for(k=0;k<keys.length;k++) parts.push(keys[k]+': '+tally[keys[k]]);
+        var n=document.getElementById('measureNote');
+        if(stage===3 && tally[secret.join('')]===100){ n.className='verdict good'; n.textContent='100 fresh copies \u2192 '+parts.join(' \u00b7 ')+' — every single run lands on the secret.'; }
+        else { n.className='verdict warn'; n.textContent='100 fresh copies \u2192 '+parts.join(' \u00b7 ')+' — spread out, because the circuit is not finished (or not started).'; }
+      };
+      renderSecret(); renderStage();
+    </script>
+  </body>
+</html>

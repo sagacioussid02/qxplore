@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>Use-Case Mapping: How Real Teams Pick a Problem — Animation</title>
+    <style>
+      :root { --bg:#f6f4ef; --surface:#ffffff; --ink:#1d2430; --ink-soft:#5a6472; --line:#e3ded2; --accent:#2e6f8e; --good:#3e7d4e; --bad:#b3402e; --warn:#b07d2b; }
+      @media (prefers-color-scheme: dark) { :root { --bg:#14161a; --surface:#1e2126; --ink:#ece9e2; --ink-soft:#a7aeb9; --line:#33373f; --accent:#6db3d8; --good:#6fbf82; --bad:#e07a63; --warn:#d8a95c; } }
+      * { box-sizing:border-box; } html,body{margin:0;padding:0;}
+      body { background:var(--bg); color:var(--ink); font-family:"Avenir Next","Segoe UI",system-ui,-apple-system,sans-serif; min-height:100svh; display:flex; align-items:flex-start; justify-content:center; padding:24px 16px; }
+      .stage { width:100%; max-width:640px; background:var(--surface); border:1px solid var(--line); border-radius:14px; padding:28px 26px 24px; text-align:center; }
+      .caption { font-size:15px; font-weight:600; letter-spacing:.02em; color:var(--ink-soft); margin:0 0 6px; }
+      .sub { font-size:13.5px; color:var(--ink-soft); margin:0 0 14px; line-height:1.55; } .sub b{color:var(--ink);}
+      .controls { display:flex; gap:8px; justify-content:center; flex-wrap:wrap; margin:4px 0 14px; }
+      .chip { border:1px solid var(--accent); background:transparent; color:var(--accent); font:inherit; font-size:14px; font-weight:600; border-radius:999px; padding:7px 13px; cursor:pointer; }
+      .chip:hover,.chip.active { background:var(--accent); color:#fff; }
+      .panel { border:1px solid var(--line); border-radius:10px; padding:14px 16px; margin:14px 0; text-align:left; }
+      .panel h3 { margin:0 0 8px; font-size:14px; color:var(--accent); letter-spacing:.02em; }
+      .panel p { margin:6px 0; font-size:13.5px; line-height:1.55; color:var(--ink-soft); } .panel p b{color:var(--ink);}
+      .rows{margin:10px 0 2px;} .row{display:flex; justify-content:space-between; gap:12px; padding:5px 2px; font-size:13.5px; border-bottom:1px dashed var(--line);} .row:last-child{border-bottom:none;}
+      .row .k{color:var(--ink-soft);} .row .v{font-weight:600; text-align:right; max-width:64%;}
+      .verdict { font-size:13.5px; line-height:1.55; margin:6px 0 0; text-align:center; } .verdict.good{color:var(--good);} .verdict.warn{color:var(--warn);} .verdict.bad{color:var(--bad);}
+      input[type=range]{width:min(320px,80%); accent-color:var(--accent);}
+      .barwrap{display:flex;align-items:center;gap:8px;margin:4px 0;font-size:12.5px;} .barwrap .lbl{width:52px;text-align:right;font-family:ui-monospace,Menlo,monospace;} .bar{flex:1;height:12px;background:var(--line);border-radius:6px;overflow:hidden;} .bar i{display:block;height:100%;background:var(--accent);} .bar i.best{background:var(--good);}
+      code{font-family:ui-monospace,Menlo,Consolas,monospace; font-size:12.5px;}
+      table{width:100%;border-collapse:collapse;font-size:12.5px;margin-top:8px;} td,th{padding:4px 6px;border-bottom:1px dashed var(--line);text-align:left;} tr.best td{color:var(--good);font-weight:700;}
+    </style>
+  </head>
+  <body>
+    <div class="stage">
+      <p class="caption">USE-CASE MAPPING LAB — MAP IT BEFORE YOU BUILD IT</p>
+      <p class="sub">Real teams do not start with a circuit. They fill six rows — <b>problem, classical way today, quantum formulation, data in/out, advantage claim, kill criterion</b> — and stop if any row cannot be filled honestly. Try the mapper below.</p>
+
+      <div class="panel">
+        <h3>PART 1 — THE FOUR FAMILIES</h3>
+        <div class="controls" id="famChips"></div>
+        <div class="rows">
+          <div class="row"><span class="k">Maps to</span><span class="v" id="fForm"></span></div>
+          <div class="row"><span class="k">Quantum tool</span><span class="v" id="fTool"></span></div>
+          <div class="row"><span class="k">Classical baseline first</span><span class="v" id="fBase"></span></div>
+          <div class="row"><span class="k">Typical kill criterion</span><span class="v" id="fKill"></span></div>
+        </div>
+        <p class="verdict" id="famNote"></p>
+      </div>
+
+      <div class="panel">
+        <h3>PART 2 — THE WORKED EXAMPLE: PICK 4 ASSETS, LIVE</h3>
+        <p>Returns A 12%, B 10%, C 8%, D 6%; pairwise risks as in the lesson. Energy = <b>−return + λ × risk</b>. Drag <b>λ (risk penalty)</b> and watch the winner change — the mapper's real decision is this one number.</p>
+        <p style="text-align:center">Risk penalty λ: <b id="lamLabel">1.0</b></p>
+        <div style="text-align:center"><input type="range" id="lam" min="0" max="3" step="0.5" value="1" /></div>
+        <div id="bars"></div>
+        <p class="verdict good" id="winNote"></p>
+        <div id="topTable"></div>
+      </div>
+
+      <div class="panel">
+        <h3>PART 3 — WHEN DOES BRUTE FORCE DIE?</h3>
+        <p>At n = 4, classical brute force checks 16 subsets instantly — <b>no quantum claim survives</b>. Slide n and watch 2^n outgrow any machine; the advantage claim only becomes testable where brute force dies and heuristics leave gaps.</p>
+        <p style="text-align:center">Problem size n: <b id="nLabel">4 assets</b></p>
+        <div style="text-align:center"><input type="range" id="nsize" min="4" max="40" step="1" value="4" /></div>
+        <div class="rows">
+          <div class="row"><span class="k">Subsets to check</span><span class="v" id="nCount"></span></div>
+          <div class="row"><span class="k">Brute force at 1M checks/sec</span><span class="v" id="nTime"></span></div>
+        </div>
+        <p class="verdict" id="nVerdict"></p>
+      </div>
+    </div>
+    <script>
+      var FAMS=[
+        {id:'opt',name:'Optimization',form:'QUBO / MaxCut (lesson 30)',tool:'QAOA, annealing',base:'Greedy + a real solver (integer programming)',kill:'Quantum samples do not beat greedy on ~20 instances at n≈20–30',note:'The worked example below is this family.'},
+        {id:'chem',name:'Chemistry',form:'Molecular Hamiltonian',tool:'VQE, phase estimation',base:'Exact / best classical chemistry for small molecules',kill:'Energy error stays above chemical accuracy at the target molecule size',note:'Nature computes molecules quantumly — the strongest long-run case, mostly simulator-only today.'},
+        {id:'search',name:'Search / oracles',form:'Unstructured search, hidden structure',tool:'Grover, Deutsch–Jozsa, BV',base:'Classical search / structured algorithms',kill:'The problem has classical structure that already beats the quadratic speedup',note:'Grover is only quadratic — a good classical structure often wins.'},
+        {id:'crypto',name:'Crypto',form:'Period-finding',tool:'Shor (attack); PQC migration (defence)',base:'Classical factoring / current public-key crypto',kill:'Not applicable to defence: migration deadlines are already funded and dated',note:'The one family where the correct move today is defence — migrate to post-quantum crypto.'}
+      ];
+      var fam='opt';
+      function renderFams(){
+        var c=document.getElementById('famChips'); c.innerHTML='';
+        FAMS.forEach(function(f){ var b=document.createElement('button'); b.className='chip'+(f.id===fam?' active':''); b.textContent=f.name; b.onclick=function(){fam=f.id; renderFams();}; c.appendChild(b); });
+        var f=FAMS.filter(function(x){return x.id===fam;})[0];
+        document.getElementById('fForm').textContent=f.form;
+        document.getElementById('fTool').textContent=f.tool;
+        document.getElementById('fBase').textContent=f.base;
+        document.getElementById('fKill').textContent=f.kill;
+        document.getElementById('famNote').textContent=f.note;
+      }
+      var RET=[0.12,0.10,0.08,0.06], NAMES=['A','B','C','D'];
+      var RISK=[[0,0.05,0.01,0.02],[0.05,0,0.04,0.01],[0.01,0.04,0,0.03],[0.02,0.01,0.03,0]];
+      function energy(bits,lam){ var e=0; for(var i=0;i<4;i++){ if(bits[i]) e-=RET[i]; for(var j=i+1;j<4;j++) if(bits[i]&&bits[j]) e+=lam*RISK[i][j]; } return e; }
+      function renderLam(){
+        var lam=parseFloat(document.getElementById('lam').value);
+        document.getElementById('lamLabel').textContent=lam.toFixed(1);
+        var rows=[];
+        for(var m=0;m<16;m++){ var bits=[(m>>3)&1,(m>>2)&1,(m>>1)&1,m&1]; rows.push({bits:bits,e:energy(bits,lam)}); }
+        rows.sort(function(a,b){return a.e-b.e;});
+        var best=rows[0].e, winners=rows.filter(function(r){return Math.abs(r.e-best)<1e-9;});
+        var bars=document.getElementById('bars'); bars.innerHTML='';
+        rows.slice(0,4).forEach(function(r){
+          var pct=Math.max(4,Math.round((1-(r.e-best+0.4)/0.8)*100)); if(pct>100)pct=100;
+          var pick=r.bits.map(function(b,i){return b?NAMES[i]:'';}).join('')||'none';
+          var d=document.createElement('div'); d.className='barwrap';
+          d.innerHTML='<span class="lbl">'+r.bits.join('')+'</span><span class="bar"><i class="'+(Math.abs(r.e-best)<1e-9?'best':'')+'" style="width:'+pct+'%"></i></span><span>'+pick+' · '+r.e.toFixed(3)+'</span>';
+          bars.appendChild(d);
+        });
+        var wn=document.getElementById('winNote');
+        if(winners.length>1) wn.textContent='Optimum: a '+winners.length+'-way tie at '+best.toFixed(3)+' — λ = '+lam.toFixed(1)+' prices return and risk exactly evenly here.';
+        else { var w=winners[0].bits.map(function(b,i){return b?NAMES[i]:'';}).join(' + '); wn.textContent='Optimum: '+winners[0].bits.join('')+' ('+w+') at '+best.toFixed(3)+' — unique winner at λ = '+lam.toFixed(1)+'.'; }
+        var t='<table><tr><th>Subset</th><th>Picks</th><th>Energy</th></tr>';
+        rows.slice(0,4).forEach(function(r){ t+='<tr class="'+(Math.abs(r.e-best)<1e-9?'best':'')+'"><td>'+r.bits.join('')+'</td><td>'+(r.bits.map(function(b,i){return b?NAMES[i]:'';}).join('')||'nothing')+'</td><td>'+r.e.toFixed(3)+'</td></tr>'; });
+        document.getElementById('topTable').innerHTML=t+'</table>';
+      }
+      function fmtTime(sec){ if(sec<1) return 'under a second'; if(sec<3600) return (sec/60).toFixed(1)+' minutes'; if(sec<86400) return (sec/3600).toFixed(1)+' hours'; if(sec<31557600) return (sec/86400).toFixed(1)+' days'; return (sec/31557600).toExponential(1)+' years'; }
+      function renderN(){
+        var n=parseInt(document.getElementById('nsize').value,10);
+        document.getElementById('nLabel').textContent=n+' assets';
+        var count=Math.pow(2,n);
+        document.getElementById('nCount').textContent='2^'+n+' = '+count.toLocaleString('en-US');
+        document.getElementById('nTime').textContent=fmtTime(count/1e6);
+        var v=document.getElementById('nVerdict');
+        if(n<=10){ v.className='verdict bad'; v.textContent='Verdict: classical brute force wins instantly. No advantage claim — kill this as a quantum project at this size.'; }
+        else if(n<25){ v.className='verdict warn'; v.textContent='Verdict: brute force is slowing, but greedy and real solvers are still strong. A claim must name them as the baseline.'; }
+        else { v.className='verdict good'; v.textContent='Verdict: brute force is dead. Now the claim is testable — IF a quantum method beats greedy / solver baselines on quality. That test is the kill criterion.'; }
+      }
+      document.getElementById('lam').addEventListener('input',renderLam);
+      document.getElementById('nsize').addEventListener('input',renderN);
+      renderFams(); renderLam(); renderN();
+    </script>
+  </body>
+</html>

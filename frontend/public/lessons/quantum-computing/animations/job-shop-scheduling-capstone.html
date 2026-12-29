@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>Capstone: Job-Shop Scheduling End to End — Animation</title>
+    <style>
+      :root { --bg:#f6f4ef; --surface:#ffffff; --ink:#1d2430; --ink-soft:#5a6472; --line:#e3ded2; --accent:#2e6f8e; --good:#3e7d4e; --bad:#b3402e; --j1:#2e6f8e; --j2:#b07d2b; --j3:#3e7d4e; }
+      @media (prefers-color-scheme: dark) { :root { --bg:#14161a; --surface:#1e2126; --ink:#ece9e2; --ink-soft:#a7aeb9; --line:#33373f; --accent:#6db3d8; --good:#6fbf82; --bad:#e07a63; --j1:#6db3d8; --j2:#d8a95c; --j3:#6fbf82; } }
+      * { box-sizing:border-box; } html,body{margin:0;padding:0;}
+      body { background:var(--bg); color:var(--ink); font-family:"Avenir Next","Segoe UI",system-ui,-apple-system,sans-serif; min-height:100svh; display:flex; align-items:flex-start; justify-content:center; padding:24px 16px; }
+      .stage { width:100%; max-width:640px; background:var(--surface); border:1px solid var(--line); border-radius:14px; padding:28px 26px 24px; text-align:center; }
+      .caption { font-size:15px; font-weight:600; letter-spacing:.02em; color:var(--ink-soft); margin:0 0 6px; }
+      .sub { font-size:13.5px; color:var(--ink-soft); margin:0 0 14px; line-height:1.55; } .sub b{color:var(--ink);}
+      .controls { display:flex; gap:8px; justify-content:center; flex-wrap:wrap; margin:4px 0 14px; }
+      .chip { border:1px solid var(--accent); background:transparent; color:var(--accent); font:inherit; font-size:14px; font-weight:600; border-radius:999px; padding:7px 13px; cursor:pointer; }
+      .chip:hover,.chip.active { background:var(--accent); color:#fff; }
+      .chip.ghost { border-color:var(--line); color:var(--ink-soft); } .chip.ghost:hover{ background:var(--line); color:var(--ink); }
+      .panel { border:1px solid var(--line); border-radius:10px; padding:14px 16px; margin:14px 0; text-align:left; }
+      .panel h3 { margin:0 0 8px; font-size:14px; color:var(--accent); letter-spacing:.02em; }
+      .panel p { margin:6px 0; font-size:13.5px; line-height:1.55; color:var(--ink-soft); } .panel p b{color:var(--ink);}
+      .big { font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace; font-size:clamp(14px,3.8vw,18px); font-weight:700; line-height:1.5; margin:8px 0 2px; text-align:center; }
+      .verdict { font-size:13.5px; line-height:1.55; margin:6px 0 0; text-align:center; } .verdict.good{color:var(--good);} .verdict.bad{color:var(--bad);}
+      .rows{margin:10px 0 2px;} .row{display:flex; justify-content:space-between; gap:12px; padding:5px 2px; font-size:13.5px; border-bottom:1px dashed var(--line);} .row:last-child{border-bottom:none;}
+      .row .k{color:var(--ink-soft);} .row .v{font-family:ui-monospace,Menlo,Consolas,monospace; font-weight:700; font-variant-numeric:tabular-nums; text-align:right;}
+      .gantt{margin:12px 0 4px;} .grow{display:flex; align-items:center; gap:8px; margin:6px 0;}
+      .glabel{width:28px; font-family:ui-monospace,Menlo,Consolas,monospace; font-size:12.5px; font-weight:700; text-align:right;}
+      .gtrack{position:relative; flex:1; height:30px; background:var(--bg); border:1px solid var(--line); border-radius:6px; overflow:hidden;}
+      .gblock{position:absolute; top:2px; bottom:2px; border-radius:4px; color:#fff; font-size:11.5px; font-weight:700; display:flex; align-items:center; justify-content:center; overflow:hidden; white-space:nowrap;}
+      .gidle{position:absolute; top:2px; bottom:2px; border:1px dashed var(--line); border-radius:4px;}
+      .gscale{display:flex; justify-content:space-between; font-size:11px; color:var(--ink-soft); margin:2px 0 0 36px; font-variant-numeric:tabular-nums;}
+      .hist{font-family:ui-monospace,Menlo,Consolas,monospace; font-size:12.5px; line-height:1.6; color:var(--ink-soft); white-space:pre-wrap; word-break:break-word;}
+      code{font-family:ui-monospace,Menlo,Consolas,monospace; font-size:12.5px;}
+      pre{background:var(--bg); border:1px solid var(--line); border-radius:8px; padding:10px 12px; overflow-x:auto; font-size:12.5px; line-height:1.55; margin:8px 0 2px; text-align:left;}
+      input[type=range]{width:min(320px,80%); accent-color:var(--accent);}
+    </style>
+  </head>
+  <body>
+    <div class="stage">
+      <p class="caption">JOB-SHOP LAB — ONE PROBLEM, FORMULATION TO ANSWER</p>
+      <p class="sub">Three jobs, two machines. Each job visits the machines <b>in its own order</b>, a machine does <b>one operation at a time</b>, and an operation, once started, runs to the end. The score is the <b>makespan</b>: when the last operation finishes. Smaller is better.</p>
+
+      <div class="panel">
+        <h3>THE INSTANCE</h3>
+        <div class="rows">
+          <div class="row"><span class="k">Job 1</span><span class="v">M1 for 3h → M2 for 2h</span></div>
+          <div class="row"><span class="k">Job 2</span><span class="v">M2 for 2h → M1 for 2h</span></div>
+          <div class="row"><span class="k">Job 3</span><span class="v">M1 for 2h → M2 for 3h</span></div>
+          <div class="row"><span class="k">Machine loads (a hard floor)</span><span class="v">M1 = 7h · M2 = 7h</span></div>
+        </div>
+        <p>No schedule can beat <b>7 hours</b>: each machine has 7 hours of work to do. A schedule that hits 7 has <b>zero idle time</b> — and is provably optimal.</p>
+      </div>
+
+      <div class="panel">
+        <h3>PART 1 — CHOOSE THE MACHINE ORDERS, READ THE GANTT CHART</h3>
+        <p>A schedule is fixed once you choose, for each machine, the <b>order</b> in which it runs its three operations: every operation then starts as early as its job's previous operation and its machine's previous operation allow. Swap neighbours in an order and watch the makespan move.</p>
+        <div class="rows">
+          <div class="row"><span class="k">M1 order</span><span class="v" id="ordM1">J3 → J1 → J2</span></div>
+          <div class="row"><span class="k">M2 order</span><span class="v" id="ordM2">J2 → J3 → J1</span></div>
+        </div>
+        <div class="controls">
+          <button class="chip" id="swM1a">M1: swap 1st–2nd</button>
+          <button class="chip" id="swM1b">M1: swap 2nd–3rd</button>
+          <button class="chip" id="swM2a">M2: swap 1st–2nd</button>
+          <button class="chip" id="swM2b">M2: swap 2nd–3rd</button>
+        </div>
+        <div class="controls">
+          <button class="chip" id="presetJob">Preset: job-number order</button>
+          <button class="chip" id="presetMixed">Preset: mixed order</button>
+          <button class="chip" id="presetOpt">Preset: the optimal order</button>
+        </div>
+        <div class="gantt">
+          <div class="grow"><span class="glabel">M1</span><div class="gtrack" id="ganttM1"></div></div>
+          <div class="grow"><span class="glabel">M2</span><div class="gtrack" id="ganttM2"></div></div>
+          <div class="gscale"><span>0h</span><span>7h</span><span>14h</span></div>
+        </div>
+        <div class="big" id="msState">makespan = 7h · idle: M1 0h, M2 0h</div>
+        <p class="verdict good" id="msNote">Zero idle time on both machines — this meets the 7-hour floor, so it is provably optimal. No solver, quantum or classical, can do better on this instance.</p>
+        <div class="controls">
+          <button class="chip" id="enumBtn">Enumerate all 36 order pairs</button>
+          <button class="chip ghost" id="schedReset">Reset to the optimal order</button>
+        </div>
+        <div class="hist" id="enumOut"></div>
+      </div>
+
+      <div class="panel">
+        <h3>PART 2 — FORMULATE IT FOR A SOLVER (LESSON 30, APPLIED)</h3>
+        <p>Solvers do not read Gantt charts; they read bits. Use one bit per possible start: <b>x[o][t] = 1</b> if operation o starts at hour t. Pick a horizon H — the latest finish you will allow — and every operation with duration d gets H − d + 1 possible starts. Drag H and count the bits.</p>
+        <div style="text-align:center; margin:10px 0 2px;">
+          <input type="range" id="hSlider" min="7" max="12" step="1" value="7" />
+        </div>
+        <div class="big" id="hState">H = 7h → 34 start-time bits</div>
+        <div class="rows">
+          <div class="row"><span class="k">Exactly one start per operation</span><span class="v">6 rules → penalties</span></div>
+          <div class="row"><span class="k">Precedence (a job's 2nd op after its 1st)</span><span class="v">3 rules → penalties</span></div>
+          <div class="row"><span class="k">No two operations overlap on a machine</span><span class="v">every clash → a penalty</span></div>
+          <div class="row"><span class="k">Objective</span><span class="v">reward early finishes</span></div>
+        </div>
+        <p>Each rule becomes a <b>penalty term</b> in the energy (lesson 30): 0 when the rule holds, a cost P when it breaks — with P set <b>above any gain</b> from breaking it, or the solver will happily hand back an illegal schedule with a pretty score. The objective rewards schedules that finish early, so the lowest-energy bit string is the best <i>legal</i> schedule.</p>
+        <pre>// the end-to-end pipeline, in words
+bits     = one per (operation, possible start hour)
+energy   = objective (finish early)
+         + P * (exactly-one-start violations)
+         + P * (precedence violations)
+         + P * (machine-overlap violations)
+answer   = solver(bits, energy)      // QAOA, annealer, or classical
+schedule = decode(answer)            // bits back into start times
+verify(schedule)                     // re-check every rule, classically
+makespan = last finish time          // the number you report</pre>
+      </div>
+
+      <div class="panel">
+        <h3>PART 3 — WHY THE LAST STEP IS NOT OPTIONAL</h3>
+        <p>A solver returns the lowest energy <b>it found</b>, for the formula <b>you wrote</b>. If a penalty was too small, the winning bit string breaks a rule; if a rule was never written, the solver never knew about it. So the pipeline always ends with a plain classical <b>verification</b>: walk the decoded schedule, check every job's order and every machine for overlaps, and only then report the makespan. On this instance the check is also a proof: any verified schedule at 7 hours is optimal, because the machine loads forbid anything lower.</p>
+        <p class="verdict" id="verifyNote">The optimal schedule above passes all three checks: precedence ✓, no machine overlap ✓, makespan 7h = the load floor ✓.</p>
+      </div>
+    </div>
+    <script>
+      "use strict";
+      const $ = (id) => document.getElementById(id);
+      // Jobs: each job is [ [machine, duration], [machine, duration] ] in order.
+      const JOBS = { J1: [["M1", 3], ["M2", 2]], J2: [["M2", 2], ["M1", 2]], J3: [["M1", 2], ["M2", 3]] };
+      const OPS = [];
+      for (const j of Object.keys(JOBS)) JOBS[j].forEach((md, i) => OPS.push({ job: j, idx: i, machine: md[0], dur: md[1] }));
+      const COLORS = { J1: "var(--j1)", J2: "var(--j2)", J3: "var(--j3)" };
+      const OPT = { M1: ["J3", "J1", "J2"], M2: ["J2", "J3", "J1"] };
+      let orders = { M1: OPT.M1.slice(), M2: OPT.M2.slice() };
+
+      // Earliest-start schedule for a pair of machine orders; null if the
+      // orders contradict precedence in a cycle (no operation can go next).
+      function schedule(ord) {
+        const start = {}, end = {};
+        const done = new Set();
+        const key = (job, idx) => job + ":" + idx;
+        let progress = true;
+        while (done.size < OPS.length && progress) {
+          progress = false;
+          for (const op of OPS) {
+            const k = key(op.job, op.idx);
+            if (done.has(k)) continue;
+            let s = 0, ready = true;
+            if (op.idx > 0) {
+              const pk = key(op.job, op.idx - 1);
+              if (!done.has(pk)) ready = false; else s = Math.max(s, end[pk]);
+            }
+            const pos = ord[op.machine].indexOf(op.job);
+            if (pos > 0) {
+              const prevJob = ord[op.machine][pos - 1];
+              const prevIdx = JOBS[prevJob].findIndex((md) => md[0] === op.machine);
+              const mk = key(prevJob, prevIdx);
+              if (!done.has(mk)) ready = false; else s = Math.max(s, end[mk]);
+            }
+            if (ready) { start[k] = s; end[k] = s + op.dur; done.add(k); progress = true; }
+          }
+        }
+        if (done.size < OPS.length) return null;
+        let makespan = 0;
+        for (const op of OPS) makespan = Math.max(makespan, end[key(op.job, op.idx)]);
+        return { start, end, makespan };
+      }
+
+      function render() {
+        $("ordM1").textContent = orders.M1.join(" → ");
+        $("ordM2").textContent = orders.M2.join(" → ");
+        const sch = schedule(orders);
+        for (const m of ["M1", "M2"]) {
+          const track = $("gantt" + m); track.innerHTML = "";
+          if (!sch) continue;
+          let busyUntil = 0;
+          const mops = OPS.filter((o) => o.machine === m).sort((x, y) => sch.start[x.job + ":" + x.idx] - sch.start[y.job + ":" + y.idx]);
+          for (const op of mops) {
+            const s = sch.start[op.job + ":" + op.idx], e = sch.end[op.job + ":" + op.idx];
+            if (s > busyUntil) {
+              const idle = document.createElement("div");
+              idle.className = "gidle"; idle.style.left = (busyUntil / 14 * 100) + "%"; idle.style.width = ((s - busyUntil) / 14 * 100) + "%";
+              track.appendChild(idle);
+            }
+            const b = document.createElement("div");
+            b.className = "gblock"; b.style.left = (s / 14 * 100) + "%"; b.style.width = ((e - s) / 14 * 100) + "%";
+            b.style.background = COLORS[op.job]; b.textContent = op.job + " · " + op.dur + "h";
+            track.appendChild(b); busyUntil = Math.max(busyUntil, e);
+          }
+        }
+        const note = $("msNote"), vnote = $("verifyNote");
+        if (!sch) {
+          $("msState").textContent = "no schedule — the orders deadlock";
+          note.textContent = "These machine orders contradict the jobs' own orders in a cycle: each operation is waiting on another one that has not run. A solver's formulation forbids this with its precedence penalties; an order pair like this is simply illegal.";
+          note.className = "verdict bad";
+          vnote.textContent = "Verification would reject this outright: no legal schedule exists for these orders.";
+          return;
+        }
+        const idle = {};
+        for (const m of ["M1", "M2"]) idle[m] = sch.makespan - 7;
+        $("msState").textContent = "makespan = " + sch.makespan + "h · idle: M1 " + idle.M1 + "h, M2 " + idle.M2 + "h";
+        if (sch.makespan === 7) {
+          note.textContent = "Zero idle time on both machines — this meets the 7-hour floor, so it is provably optimal. No solver, quantum or classical, can do better on this instance.";
+          note.className = "verdict good";
+          vnote.textContent = "The optimal schedule above passes all three checks: precedence ✓, no machine overlap ✓, makespan 7h = the load floor ✓.";
+        } else {
+          note.textContent = "Legal, but " + (sch.makespan - 7) + " hour(s) of idle time are hiding in the chart (dashed gaps, or a machine finishing early). The floor is 7h — keep swapping, or enumerate below.";
+          note.className = "verdict";
+          vnote.textContent = "This schedule passes precedence and overlap checks, but its makespan of " + sch.makespan + "h is above the 7h floor — verified legal, not verified optimal.";
+        }
+      }
+      function swap(m, i) { const t = orders[m][i]; orders[m][i] = orders[m][i + 1]; orders[m][i + 1] = t; $("enumOut").textContent = ""; render(); }
+      $("swM1a").addEventListener("click", () => swap("M1", 0));
+      $("swM1b").addEventListener("click", () => swap("M1", 1));
+      $("swM2a").addEventListener("click", () => swap("M2", 0));
+      $("swM2b").addEventListener("click", () => swap("M2", 1));
+      $("presetJob").addEventListener("click", () => { orders = { M1: ["J1", "J2", "J3"], M2: ["J1", "J2", "J3"] }; $("enumOut").textContent = ""; render(); });
+      $("presetMixed").addEventListener("click", () => { orders = { M1: ["J2", "J1", "J3"], M2: ["J2", "J1", "J3"] }; $("enumOut").textContent = ""; render(); });
+      $("presetOpt").addEventListener("click", () => { orders = { M1: OPT.M1.slice(), M2: OPT.M2.slice() }; $("enumOut").textContent = ""; render(); });
+      $("schedReset").addEventListener("click", () => { orders = { M1: OPT.M1.slice(), M2: OPT.M2.slice() }; $("enumOut").textContent = ""; render(); });
+      $("enumBtn").addEventListener("click", () => {
+        const perms = (arr) => arr.length <= 1 ? [arr.slice()] : arr.flatMap((v, i) => perms(arr.slice(0, i).concat(arr.slice(i + 1))).map((p) => [v].concat(p)));
+        const p1 = perms(["J1", "J2", "J3"]), p2 = perms(["J1", "J2", "J3"]);
+        let valid = 0, dead = 0, best = Infinity, bestCount = 0, worst = 0;
+        for (const a of p1) for (const b of p2) {
+          const s = schedule({ M1: a, M2: b });
+          if (!s) { dead++; continue; }
+          valid++;
+          if (s.makespan < best) { best = s.makespan; bestCount = 1; } else if (s.makespan === best) bestCount++;
+          worst = Math.max(worst, s.makespan);
+        }
+        $("enumOut").textContent = "36 order pairs tried: " + valid + " give a legal schedule, " + dead + " deadlock. Makespans run from " + best + "h to " + worst + "h, and exactly " + bestCount + " pair reaches " + best + "h — the optimal order in Part 1. On a real instance (dozens of jobs, hundreds of operations) this enumeration is impossible, which is the whole reason solvers — and this track — exist.";
+      });
+
+      // Part 2 — horizon slider
+      function renderH() {
+        const H = Number($("hSlider").value);
+        let bits = 0;
+        for (const op of OPS) bits += H - op.dur + 1;
+        $("hState").textContent = "H = " + H + "h → " + bits + " start-time bits";
+      }
+      $("hSlider").addEventListener("input", renderH);
+      render(); renderH();
+    </script>
+  </body>
+</html>

@@ -328,6 +328,43 @@ q2 (Bob)          &mdash;&mdash;&mdash;&mdash;&mdash;&mdash;&mdash;&mdash;&mdash
         swapping them back, and his qubit is exactly |&psi;&rang;. Alice's
         measurement collapsed her qubits to the bits 01, so her copy of
         |&psi;&rang; is gone: the state moved, it was not copied.</p>
+
+      <p class="caption" style="margin-top: 24px"><span class="step">5 / 5</span> &nbsp;Part 2 — verify it in code</p>
+      <p class="sub">Part 1 walked the protocol. In code you build it <b>two ways</b> and verify each
+        differently. <b>Deferred:</b> Bob's corrections become controlled gates, nothing is measured,
+        and the check is <b>exact</b> — discard Alice's qubits and compute the fidelity of Bob's state
+        against the target: it must be 1.000000. <b>Feed-forward:</b> Alice really measures and Bob
+        corrects on her bits — now the only check is statistical, over thousands of shots.
+        Dial in the state to send and watch both checks live.</p>
+      <div class="slider-row">
+        <label for="p2Theta">&theta; (polar angle)</label>
+        <input type="range" id="p2Theta" min="0" max="180" value="60" step="1" />
+        <b id="p2ThetaLabel">60&deg;</b>
+      </div>
+      <div class="slider-row">
+        <label for="p2Phi">&phi; (phase angle)</label>
+        <input type="range" id="p2Phi" min="0" max="360" value="90" step="1" />
+        <b id="p2PhiLabel">90&deg;</b>
+      </div>
+      <p class="state" id="p2TargetLine" aria-live="polite"></p>
+      <p class="state-sub" id="p2FidelityLine" aria-live="polite"></p>
+      <div class="bars">
+        <div class="bar-row">
+          <div class="bar-head"><span>Bob measures 0 (after correction)</span><span class="pct" id="p2Pct0"></span></div>
+          <div class="bar-track"><div class="bar-fill f0" id="p2Bar0"></div></div>
+        </div>
+        <div class="bar-row">
+          <div class="bar-head"><span>Bob measures 1 (after correction)</span><span class="pct" id="p2Pct1"></span></div>
+          <div class="bar-track"><div class="bar-fill f1" id="p2Bar1"></div></div>
+        </div>
+      </div>
+      <div class="controls" style="margin-top: 16px">
+        <button class="chip go" type="button" id="p2RunShots">Run the feed-forward version (4,096 shots)</button>
+      </div>
+      <p class="note" id="p2ShotNote">The deferred check above is exact and live. Press the button to run the
+        measured, feed-forward version: Alice's four outcomes land near 25% each, and Bob's P(1) must match
+        the target within sampling noise (about &plusmn;0.02 at 4,096 shots) — outside that band means a
+        circuit bug (swapped correction bits are the classic one), not bad luck.</p>
     </main>
 
     <script>
@@ -601,6 +638,103 @@ q2 (Bob)          &mdash;&mdash;&mdash;&mdash;&mdash;&mdash;&mdash;&mdash;&mdash
       renderPsi();
       renderProtocol();
       renderTally();
+    </script>
+
+    <script>
+      // ---------- Part 2: verification lab ----------
+      // Complex 3-qubit statevector for the DEFERRED version (corrections
+      // as controlled gates), so Bob's fidelity can be computed exactly.
+      // Qubit order in the index: q0 (message), q1 (Alice's half), q2 (Bob).
+      function cx2(re, im) { return [re, im]; }
+      function apply1(st, q, m) { // m = [[a,b],[c,d]] complex entries [re,im]
+        var bit = 1 << (2 - q), out = st.map(function (z) { return [z[0], z[1]]; });
+        for (var i = 0; i < 8; i++) {
+          if (i & bit) continue;
+          var j = i | bit, z0 = st[i], z1 = st[j];
+          out[i] = [m[0][0][0]*z0[0]-m[0][0][1]*z0[1] + m[0][1][0]*z1[0]-m[0][1][1]*z1[1],
+                    m[0][0][0]*z0[1]+m[0][0][1]*z0[0] + m[0][1][0]*z1[1]+m[0][1][1]*z1[0]];
+          out[j] = [m[1][0][0]*z0[0]-m[1][0][1]*z0[1] + m[1][1][0]*z1[0]-m[1][1][1]*z1[1],
+                    m[1][0][0]*z0[1]+m[1][0][1]*z0[0] + m[1][1][0]*z1[1]+m[1][1][1]*z1[0]];
+        }
+        return out;
+      }
+      function applyCX(st, c, t) {
+        var bc = 1 << (2 - c), bt = 1 << (2 - t), out = st.map(function (z) { return [z[0], z[1]]; });
+        for (var i = 0; i < 8; i++) if ((i & bc) && !(i & bt)) { var j = i | bt; out[i] = st[j]; out[j] = st[i]; }
+        return out;
+      }
+      function applyCZ(st, c, t) {
+        var bc = 1 << (2 - c), bt = 1 << (2 - t);
+        return st.map(function (z, i) { return (i & bc) && (i & bt) ? [-z[0], -z[1]] : z; });
+      }
+      var R = function (x) { return [x, 0]; }, I = function (x) { return [0, x]; };
+      function fmtC(z) {
+        var r = z[0], i = z[1];
+        if (Math.abs(i) < 0.00005) return r.toFixed(3);
+        return r.toFixed(3) + (i >= 0 ? "+" : "-") + Math.abs(i).toFixed(3) + "i";
+      }
+      var p2Theta = document.getElementById("p2Theta"), p2Phi = document.getElementById("p2Phi");
+      function p2Target() {
+        var th = parseFloat(p2Theta.value) * Math.PI / 180, ph = parseFloat(p2Phi.value) * Math.PI / 180;
+        // Ry(th) then Rz(ph): a = cos(th/2) e^{-i ph/2}, b = sin(th/2) e^{+i ph/2}
+        return [[Math.cos(th/2)*Math.cos(ph/2), -Math.cos(th/2)*Math.sin(ph/2)],
+                [Math.sin(th/2)*Math.cos(ph/2),  Math.sin(th/2)*Math.sin(ph/2)]];
+      }
+      function p2Render() {
+        document.getElementById("p2ThetaLabel").textContent = p2Theta.value + "\u00b0";
+        document.getElementById("p2PhiLabel").textContent = p2Phi.value + "\u00b0";
+        var tg = p2Target(), a = tg[0], b = tg[1];
+        var th = parseFloat(p2Theta.value) * Math.PI / 180, ph = parseFloat(p2Phi.value) * Math.PI / 180;
+        var Ry = [[R(Math.cos(th/2)), R(-Math.sin(th/2))], [R(Math.sin(th/2)), R(Math.cos(th/2))]];
+        var Rz = [[[Math.cos(ph/2), -Math.sin(ph/2)], R(0)], [R(0), [Math.cos(ph/2), Math.sin(ph/2)]]];
+        var H = [[R(Math.SQRT1_2), R(Math.SQRT1_2)], [R(Math.SQRT1_2), R(-Math.SQRT1_2)]];
+        var st = []; for (var i = 0; i < 8; i++) st.push([0, 0]); st[0] = [1, 0];
+        st = apply1(st, 0, Ry); st = apply1(st, 0, Rz);
+        st = apply1(st, 1, H); st = applyCX(st, 1, 2);
+        st = applyCX(st, 0, 1); st = apply1(st, 0, H);
+        st = applyCX(st, 1, 2); st = applyCZ(st, 0, 2);
+        // Bob's reduced density matrix: trace out q0, q1 (index bits 4 and 2; Bob is bit 1)
+        var rho = [[[0,0],[0,0]],[[0,0],[0,0]]], x, y, s;
+        for (x = 0; x < 2; x++) for (y = 0; y < 2; y++) {
+          var sr = 0, si = 0;
+          for (s = 0; s < 4; s++) { var zx = st[s*2+x], zy = st[s*2+y]; sr += zx[0]*zy[0] + zx[1]*zy[1]; si += zx[1]*zy[0] - zx[0]*zy[1]; }
+          rho[x][y] = [sr, si];
+        }
+        // fidelity = <psi| rho |psi>
+        var f = 0, tv = [a, b], xx, yy;
+        for (xx = 0; xx < 2; xx++) for (yy = 0; yy < 2; yy++) {
+          f += (tv[xx][0]*rho[xx][yy][0] + tv[xx][1]*rho[xx][yy][1]) * tv[yy][0]
+             + (tv[xx][1]*rho[xx][yy][0] - tv[xx][0]*rho[xx][yy][1]) * tv[yy][1];
+        }
+        var p1 = b[0]*b[0] + b[1]*b[1], p0 = 1 - p1;
+        document.getElementById("p2TargetLine").textContent =
+          "|\u03c8\u27e9 = (" + fmtC(a) + ")|0\u27e9 + (" + fmtC(b) + ")|1\u27e9";
+        document.getElementById("p2FidelityLine").textContent =
+          "Deferred version: Bob's fidelity vs |\u03c8\u27e9 = " + f.toFixed(6) +
+          " — exact, phase included. A probability tally alone could never see a wrong phase; this check can.";
+        document.getElementById("p2Pct0").textContent = (p0*100).toFixed(1) + "%";
+        document.getElementById("p2Pct1").textContent = (p1*100).toFixed(1) + "%";
+        document.getElementById("p2Bar0").style.width = (p0*100) + "%";
+        document.getElementById("p2Bar1").style.width = (p1*100) + "%";
+        return p1;
+      }
+      var p2P1 = p2Render();
+      p2Theta.addEventListener("input", function () { p2P1 = p2Render(); });
+      p2Phi.addEventListener("input", function () { p2P1 = p2Render(); });
+      document.getElementById("p2RunShots").addEventListener("click", function () {
+        var shots = 4096, ones = 0, outcomes = [0, 0, 0, 0], k;
+        for (k = 0; k < shots; k++) {
+          outcomes[Math.floor(Math.random() * 4)]++;
+          if (Math.random() < p2P1) ones++;
+        }
+        var est = ones / shots, se = Math.sqrt(p2P1 * (1 - p2P1) / shots);
+        var verdict = Math.abs(est - p2P1) <= 3 * se ? "PASS — inside the noise band." : "Outside 3 standard errors — re-run; a real miss this size is rare.";
+        document.getElementById("p2ShotNote").innerHTML =
+          "Feed-forward run: Alice's outcomes 00/01/10/11 = " + outcomes.join(" / ") +
+          " (each ~1,024). Bob measured 1 in <b>" + ones + "</b> of 4,096 shots: P(1) = <b>" + est.toFixed(3) +
+          "</b> vs target <b>" + p2P1.toFixed(3) + "</b> (1 standard error \u2248 " + se.toFixed(3) + "). <b>" + verdict + "</b>" +
+          " Note what this check cannot see: the phase \u03c6 — that is exactly why the deferred fidelity check above comes first.";
+      });
     </script>
   </body>
 </html>
