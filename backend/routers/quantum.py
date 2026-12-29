@@ -5,6 +5,7 @@ from ..quantum.coin import run_coin_flip
 from ..quantum.roulette import run_roulette
 from ..quantum.ttt_collapse import collapse_cycle
 from ..quantum.circuit_builder import build_and_run
+from ..quantum.gates import ToffoliGate
 from ..models.quantum_state import CoinQuantumResult, RouletteQuantumResult, TTTCollapseResult
 from ..models.game_state import EntangledMove
 from ..core.supabase_auth import get_optional_user, deduct_credit
@@ -51,9 +52,37 @@ class GateInstruction(BaseModel):
     theta: Optional[float] = None
 
 
+class GateRequest(BaseModel):
+    gate: str
+    targets: list[int]
+
+
 class CircuitRequest(BaseModel):
     num_qubits: int = 2
     gates: list[GateInstruction] = []
+
+
+@router.post("/gates")
+async def toffoli_handler(req: GateRequest):
+    """Apply a multi-qubit gate (e.g., Toffoli) to a quantum circuit.
+    
+    Request:
+    {
+        "gate": "toffoli",
+        "targets": [0, 1, 2]
+    }
+    
+    Returns the unitary matrix for the requested gate.
+    """
+    gate_type = req.gate.lower()
+    
+    if gate_type == "toffoli":
+        if len(req.targets) != 3:
+            raise HTTPException(400, "Toffoli gate requires exactly 3 target qubits [control1, control2, target]")
+        matrix = ToffoliGate(req.targets)
+        return {"gate": "toffoli", "targets": req.targets, "matrix": matrix.tolist()}
+    else:
+        raise HTTPException(400, f"Unknown gate type: {gate_type}")
 
 
 @router.post("/circuit")
