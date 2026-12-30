@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>VQE in Code: the Ansatz &amp; Optimizer Lab — Animation</title>
+    <style>
+      :root { --bg:#f6f4ef; --surface:#ffffff; --ink:#1d2430; --ink-soft:#5a6472; --line:#e3ded2; --accent:#2e6f8e; --good:#3e7d4e; --bad:#b3402e; --warn:#b07d2b; }
+      @media (prefers-color-scheme: dark) { :root { --bg:#14161a; --surface:#1e2126; --ink:#ece9e2; --ink-soft:#a7aeb9; --line:#33373f; --accent:#6db3d8; --good:#6fbf82; --bad:#e07a63; --warn:#d8a95c; } }
+      * { box-sizing:border-box; } html,body{margin:0;padding:0;}
+      body { background:var(--bg); color:var(--ink); font-family:"Avenir Next","Segoe UI",system-ui,-apple-system,sans-serif; min-height:100svh; display:flex; align-items:flex-start; justify-content:center; padding:24px 16px; }
+      .stage { width:100%; max-width:640px; background:var(--surface); border:1px solid var(--line); border-radius:14px; padding:28px 26px 24px; text-align:center; }
+      .caption { font-size:15px; font-weight:600; letter-spacing:.02em; color:var(--ink-soft); margin:0 0 6px; }
+      .sub { font-size:13.5px; color:var(--ink-soft); margin:0 0 14px; line-height:1.55; } .sub b{color:var(--ink);}
+      .controls { display:flex; gap:8px; justify-content:center; flex-wrap:wrap; margin:4px 0 14px; align-items:center;}
+      .chip { border:1px solid var(--accent); background:transparent; color:var(--accent); font:inherit; font-size:14px; font-weight:600; border-radius:999px; padding:7px 13px; cursor:pointer; }
+      .chip:hover,.chip.active { background:var(--accent); color:#fff; }
+      .panel { border:1px solid var(--line); border-radius:10px; padding:14px 16px; margin:14px 0; text-align:left; }
+      .panel h3 { margin:0 0 8px; font-size:14px; color:var(--accent); letter-spacing:.02em; }
+      .panel p { margin:6px 0; font-size:13.5px; line-height:1.55; color:var(--ink-soft); } .panel p b{color:var(--ink);}
+      .rows{margin:10px 0 2px;} .row{display:flex; justify-content:space-between; gap:12px; padding:5px 2px; font-size:13.5px; border-bottom:1px dashed var(--line);} .row:last-child{border-bottom:none;}
+      .row .k{color:var(--ink-soft);} .row .v{font-weight:600; text-align:right;}
+      .verdict { font-size:13.5px; line-height:1.55; margin:6px 0 0; text-align:center; } .verdict.good{color:var(--good);} .verdict.warn{color:var(--warn);} .verdict.bad{color:var(--bad);}
+      .barwrap{display:flex;align-items:center;gap:8px;margin:4px 0;font-size:12.5px;} .barwrap .lbl{width:110px;text-align:right;font-family:ui-monospace,Menlo,monospace;} .bar{flex:1;height:12px;background:var(--line);border-radius:6px;overflow:hidden;position:relative;} .bar i{display:block;height:100%;background:var(--accent);}
+      .sliderrow{display:flex;align-items:center;gap:10px;margin:6px 0;font-size:13.5px;} .sliderrow label{width:52px;text-align:right;font-family:ui-monospace,Menlo,monospace;} .sliderrow .val{width:64px;text-align:left;font-weight:600;}
+      input[type=range]{accent-color:var(--accent); flex:1;}
+      button.act{border:1px solid var(--accent);background:var(--accent);color:#fff;font:inherit;font-size:14px;font-weight:600;border-radius:999px;padding:7px 13px;cursor:pointer;}
+      button.ghost{border:1px solid var(--line);background:transparent;color:var(--ink-soft);font:inherit;font-size:14px;font-weight:600;border-radius:999px;padding:7px 13px;cursor:pointer;}
+      canvas{max-width:100%;}
+      .big{font-size:22px;font-weight:700;}
+    </style>
+  </head>
+  <body>
+    <div class="stage">
+      <p class="caption">VQE IN CODE — THE ANSATZ &amp; OPTIMIZER LAB</p>
+      <p class="sub">A two-qubit hydrogen toy: <b>H = −1.0524·I − 0.3979·Z₀ + 0.3979·Z₁ − 0.0113·Z₀Z₁ + 0.1809·X₀X₁</b>.
+      The exact ground energy is <b>−1.857275</b>. Turn the knobs yourself, or let the optimizer turn them —
+      and watch what the <b>ansatz</b> choice costs you.</p>
+
+      <div class="controls">
+        <button class="chip" id="ansatzProduct">Product ansatz · 2 knobs, no CX</button>
+        <button class="chip active" id="ansatzEnt">Entangled ansatz · 4 knobs, 1 CX</button>
+      </div>
+
+      <div class="panel">
+        <h3>THE KNOBS (live — the energy updates as you slide)</h3>
+        <div class="sliderrow"><label for="s0">θ₀</label><input type="range" id="s0" min="-180" max="180" step="1" value="29"><span class="val" id="v0">29°</span></div>
+        <div class="sliderrow"><label for="s1">θ₁</label><input type="range" id="s1" min="-180" max="180" step="1" value="-29"><span class="val" id="v1">−29°</span></div>
+        <div class="sliderrow"><label for="s2">θ₂</label><input type="range" id="s2" min="-180" max="180" step="1" value="29"><span class="val" id="v2">29°</span></div>
+        <div class="sliderrow"><label for="s3">θ₃</label><input type="range" id="s3" min="-180" max="180" step="1" value="-29"><span class="val" id="v3">−29°</span></div>
+        <p id="ansatzNote">Entangled ansatz: Ry(θ₀) and Ry(θ₁), a CX from qubit 0 to qubit 1, then Ry(θ₂) and Ry(θ₃). The CX is what lets the state be entangled — and this molecule's ground state is.</p>
+      </div>
+
+      <div class="panel">
+        <h3>THE SCORE</h3>
+        <div class="rows">
+          <div class="row"><span class="k">Energy E(θ) at the current knobs</span><span class="v big" id="energyOut">—</span></div>
+          <div class="row"><span class="k">Exact ground energy</span><span class="v">−1.857275</span></div>
+          <div class="row"><span class="k">Gap above ground (can never go below 0)</span><span class="v" id="gapOut">—</span></div>
+          <div class="row"><span class="k">Best this ansatz can ever reach</span><span class="v" id="bestOut">−1.857275</span></div>
+        </div>
+        <div style="margin-top:10px">
+          <div class="barwrap"><span class="lbl">I term −1.0524</span><div class="bar"><i id="bar0"></i></div><span id="term0">—</span></div>
+          <div class="barwrap"><span class="lbl">Z₁ +0.3979·⟨Z₁⟩</span><div class="bar"><i id="bar1"></i></div><span id="term1">—</span></div>
+          <div class="barwrap"><span class="lbl">Z₀ −0.3979·⟨Z₀⟩</span><div class="bar"><i id="bar2"></i></div><span id="term2">—</span></div>
+          <div class="barwrap"><span class="lbl">Z₀Z₁ −0.0113·⟨·⟩</span><div class="bar"><i id="bar3"></i></div><span id="term3">—</span></div>
+          <div class="barwrap"><span class="lbl">X₀X₁ +0.1809·⟨·⟩</span><div class="bar"><i id="bar4"></i></div><span id="term4">—</span></div>
+        </div>
+        <p class="verdict" id="verdict"></p>
+      </div>
+
+      <div class="panel">
+        <h3>LET THE OPTIMIZER DRIVE (Nelder–Mead, running live in this page)</h3>
+        <div class="controls">
+          <button class="act" id="runOpt">Run optimizer from the current knobs</button>
+          <button class="ghost" id="resetKnobs">Reset knobs</button>
+        </div>
+        <canvas id="trace" width="560" height="180"></canvas>
+        <div class="rows">
+          <div class="row"><span class="k">Energy evaluations used</span><span class="v" id="evalsOut">0</span></div>
+          <div class="row"><span class="k">Final energy</span><span class="v" id="finalOut">—</span></div>
+        </div>
+        <p id="optNote">Each evaluation is one full circuit run (in the lab, one estimator call). Optimizer choice is a budget choice: in the verified lab run from the same start, COBYLA took 114 evaluations and Nelder–Mead 258 to reach the same answer.</p>
+      </div>
+
+      <p class="sub">The lesson in one line: <b>the optimizer can only search the states the ansatz can reach.</b>
+      Switch to the product ansatz and run the optimizer as long as you like — it stalls near −1.8370, 0.0203 above ground, because no product state is the ground state.</p>
+    </div>
+    <script>
+      "use strict";
+      var EXACT = -1.85727502628002;
+      var BEST = { product: -1.8369679868982443, entangled: -1.85727502628002 };
+      var COEFFS = [-1.052373245772859, 0.39793742283196024, -0.39793742283196024, -0.01128010425623538, 0.18093119978423156];
+      var mode = "entangled";
+      var startDeg = [29, -29, 29, -29]; // ~ (0.5, -0.5, 0.5, -0.5) rad, the lab's start
+      var evals = 0, trace = [];
+
+      function $(id){ return document.getElementById(id); }
+      // statevector: index b = q0 + 2*q1, complex amps as [re, im]
+      function ry(state, theta, q){
+        var c = Math.cos(theta/2), s = Math.sin(theta/2), out = [[0,0],[0,0],[0,0],[0,0]];
+        for (var b=0;b<4;b++){
+          var bit = (b>>q)&1, base = b & ~(1<<q);
+          var a0 = state[base], a1 = state[base | (1<<q)];
+          if (bit===0){ out[b] = [c*a0[0]-s*a1[0], c*a0[1]-s*a1[1]]; }
+          else { out[b] = [s*a0[0]+c*a1[0], s*a0[1]+c*a1[1]]; }
+        }
+        return out;
+      }
+      function cx(state, control, target){
+        var out = state.map(function(a){ return [a[0],a[1]]; });
+        for (var b=0;b<4;b++){
+          if (((b>>control)&1)===1){ var f = b ^ (1<<target); out[f] = [state[b][0], state[b][1]]; }
+        }
+        return out;
+      }
+      function buildState(p){
+        var st = [[1,0],[0,0],[0,0],[0,0]];
+        st = ry(st, p[0], 0); st = ry(st, p[1], 1);
+        if (mode === "entangled"){ st = cx(st, 0, 1); st = ry(st, p[2], 0); st = ry(st, p[3], 1); }
+        return st;
+      }
+      function expectations(st){
+        function prob(b){ return st[b][0]*st[b][0] + st[b][1]*st[b][1]; }
+        var z0=0, z1=0, zz=0, xx=0;
+        for (var b=0;b<4;b++){
+          var pr = prob(b), s0 = ((b&1)===0)?1:-1, s1 = (((b>>1)&1)===0)?1:-1;
+          z0 += s0*pr; z1 += s1*pr; zz += s0*s1*pr;
+        }
+        for (var b2=0;b2<4;b2++){ var f2 = b2 ^ 3; xx += st[b2][0]*st[f2][0] + st[b2][1]*st[f2][1]; }
+        return [1, z1, z0, zz, xx];
+      }
+      function energyOf(p){
+        var ex = expectations(buildState(p)), e = 0;
+        for (var i=0;i<5;i++) e += COEFFS[i]*ex[i];
+        return e;
+      }
+      function currentParams(){
+        var p = [];
+        for (var i=0;i<4;i++) p.push(parseFloat($("s"+i).value) * Math.PI/180);
+        return p;
+      }
+      function fmt(x, d){ return (x<0?"−":"") + Math.abs(x).toFixed(d===undefined?6:d); }
+      function render(){
+        var p = currentParams(), ex = expectations(buildState(p)), e = 0, terms = [];
+        for (var i=0;i<5;i++){ terms.push(COEFFS[i]*ex[i]); e += terms[i]; }
+        $("energyOut").textContent = fmt(e);
+        $("gapOut").textContent = fmt(e - EXACT) + (e - EXACT < 0.000001 ? "  ✓ at ground" : "");
+        $("bestOut").textContent = fmt(BEST[mode]);
+        for (var j=0;j<5;j++){
+          $("term"+j).textContent = fmt(terms[j], 4);
+          $("bar"+j).style.width = Math.min(100, Math.abs(terms[j])/1.06*100) + "%";
+        }
+        var v = $("verdict");
+        if (mode === "product" && e <= BEST.product + 0.0005){ v.className = "verdict warn"; v.textContent = "That is the product ansatz's ceiling — the optimizer is not failing; the ansatz cannot express the (entangled) ground state."; }
+        else if (e - EXACT < 0.001){ v.className = "verdict good"; v.textContent = "Essentially at the ground energy. The variational principle allows equality — never below."; }
+        else { v.className = "verdict"; v.textContent = "Above ground, as every honest VQE score must be. Keep turning — or hand the knobs to the optimizer."; }
+        for (var k=0;k<4;k++){ $("v"+k).textContent = $("s"+k).value + "°"; }
+        drawTrace();
+      }
+      function drawTrace(){
+        var cv = $("trace"); if (!cv || !cv.getContext) return;
+        var ctx = cv.getContext("2d"); if (!ctx) return;
+        var W = cv.width, H = cv.height; ctx.clearRect(0,0,W,H);
+        ctx.strokeStyle = "#888"; ctx.beginPath(); ctx.moveTo(0,H-18); ctx.lineTo(W,H-18); ctx.stroke();
+        if (!trace.length){ ctx.fillStyle = "#888"; ctx.font = "12px sans-serif"; ctx.fillText("Optimizer trace will appear here.", 12, 24); return; }
+        var lo = EXACT - 0.01, hi = Math.max.apply(null, trace) + 0.02;
+        function Y(e){ return H - 18 - (e - lo)/(hi - lo)*(H - 36); }
+        ctx.strokeStyle = "#3e7d4e"; ctx.setLineDash([4,4]); ctx.beginPath(); ctx.moveTo(0, Y(EXACT)); ctx.lineTo(W, Y(EXACT)); ctx.stroke(); ctx.setLineDash([]);
+        ctx.fillStyle = "#3e7d4e"; ctx.font = "11px sans-serif"; ctx.fillText("exact −1.857275", 6, Y(EXACT)-4);
+        ctx.strokeStyle = "#2e6f8e"; ctx.lineWidth = 2; ctx.beginPath();
+        for (var i=0;i<trace.length;i++){ var x = 8 + i/Math.max(1,trace.length-1)*(W-16); if (i===0) ctx.moveTo(x, Y(trace[i])); else ctx.lineTo(x, Y(trace[i])); }
+        ctx.stroke(); ctx.lineWidth = 1;
+      }
+      // Nelder-Mead (standard coefficients), live in-page
+      function nelderMead(f, x0, step, maxIter){
+        var n = x0.length, simplex = [x0.slice()], i, j;
+        for (i=0;i<n;i++){ var pt = x0.slice(); pt[i] += step; simplex.push(pt); }
+        var vals = simplex.map(f), hist = [Math.min.apply(null, vals)];
+        for (var iter=0; iter<maxIter; iter++){
+          var order = vals.map(function(v,idx){return idx;}).sort(function(a,b){return vals[a]-vals[b];});
+          simplex = order.map(function(idx){return simplex[idx];}); vals = order.map(function(idx){return vals[idx];});
+          hist.push(vals[0]);
+          var centroid = new Array(n).fill(0);
+          for (i=0;i<n;i++) for (j=0;j<n;j++) centroid[j] += simplex[i][j]/n;
+          var worst = simplex[n];
+          var xr = centroid.map(function(c,j2){ return c + (c - worst[j2]); }), fr = f(xr);
+          if (fr < vals[0]){
+            var xe = centroid.map(function(c,j3){ return c + 2*(xr[j3]-c); }), fe = f(xe);
+            if (fe < fr){ simplex[n]=xe; vals[n]=fe; } else { simplex[n]=xr; vals[n]=fr; }
+          } else if (fr < vals[n-1]){ simplex[n]=xr; vals[n]=fr; }
+          else {
+            var xc = centroid.map(function(c,j4){ return c + 0.5*(worst[j4]-c); }), fc = f(xc);
+            if (fc < vals[n]){ simplex[n]=xc; vals[n]=fc; }
+            else {
+              for (i=1;i<=n;i++){ simplex[i] = simplex[i].map(function(v,j5){ return simplex[0][j5] + 0.5*(v - simplex[0][j5]); }); vals[i] = f(simplex[i]); }
+            }
+          }
+          var spread = 0; for (i=1;i<=n;i++) spread = Math.max(spread, Math.abs(vals[i]-vals[0]));
+          if (spread < 1e-10) break;
+        }
+        var bo = vals.indexOf(Math.min.apply(null, vals));
+        return { x: simplex[bo], fun: vals[bo], hist: hist };
+      }
+      function setKnobs(p){
+        for (var i=0;i<4;i++){ var deg = Math.round(p[i]*180/Math.PI); while (deg>180) deg-=360; while (deg<-180) deg+=360; $("s"+i).value = deg; }
+      }
+      function setMode(m){
+        mode = m;
+        $("ansatzProduct").className = "chip" + (m==="product" ? " active" : "");
+        $("ansatzEnt").className = "chip" + (m==="entangled" ? " active" : "");
+        $("s2").disabled = $("s3").disabled = (m === "product");
+        $("ansatzNote").textContent = m === "product"
+          ? "Product ansatz: Ry(θ₀) and Ry(θ₁) only — no entangling gate, so the two qubits can never be entangled. Its best possible energy is −1.836968, a full 0.0203 above ground."
+          : "Entangled ansatz: Ry(θ₀) and Ry(θ₁), a CX from qubit 0 to qubit 1, then Ry(θ₂) and Ry(θ₃). The CX is what lets the state be entangled — and this molecule's ground state is.";
+        trace = []; evals = 0; $("evalsOut").textContent = "0"; $("finalOut").textContent = "—";
+        render();
+      }
+      for (var si=0; si<4; si++){ $("s"+si).addEventListener("input", render); }
+      $("ansatzProduct").addEventListener("click", function(){ setMode("product"); });
+      $("ansatzEnt").addEventListener("click", function(){ setMode("entangled"); });
+      $("resetKnobs").addEventListener("click", function(){ setKnobs(startDeg.map(function(d){ return d*Math.PI/180; })); trace=[]; evals=0; $("evalsOut").textContent="0"; $("finalOut").textContent="—"; render(); });
+      $("runOpt").addEventListener("click", function(){
+        var n = (mode === "product") ? 2 : 4;
+        var x0 = currentParams().slice(0, n); evals = 0;
+        var f = function(p){ evals++; var full = (mode==="product") ? [p[0],p[1],0,0] : p; return energyOf(full); };
+        var res = nelderMead(f, x0, 0.5, 300);
+        trace = res.hist;
+        if (mode === "product") setKnobs([res.x[0], res.x[1], parseFloat($("s2").value)*Math.PI/180, parseFloat($("s3").value)*Math.PI/180]);
+        else setKnobs(res.x);
+        $("evalsOut").textContent = String(evals);
+        $("finalOut").textContent = fmt(res.fun) + "  (gap " + fmt(res.fun - EXACT) + ")";
+        render();
+      });
+      render();
+    </script>
+  </body>
+</html>
