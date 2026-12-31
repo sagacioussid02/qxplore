@@ -1,0 +1,254 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>QAOA in Code: the MaxCut Lab — Animation</title>
+    <style>
+      :root { --bg:#f6f4ef; --surface:#ffffff; --ink:#1d2430; --ink-soft:#5a6472; --line:#e3ded2; --accent:#2e6f8e; --good:#3e7d4e; --bad:#b3402e; --warn:#b07d2b; }
+      @media (prefers-color-scheme: dark) { :root { --bg:#14161a; --surface:#1e2126; --ink:#ece9e2; --ink-soft:#a7aeb9; --line:#33373f; --accent:#6db3d8; --good:#6fbf82; --bad:#e07a63; --warn:#d8a95c; } }
+      * { box-sizing:border-box; } html,body{margin:0;padding:0;}
+      body { background:var(--bg); color:var(--ink); font-family:"Avenir Next","Segoe UI",system-ui,-apple-system,sans-serif; min-height:100svh; display:flex; align-items:flex-start; justify-content:center; padding:24px 16px; }
+      .stage { width:100%; max-width:640px; background:var(--surface); border:1px solid var(--line); border-radius:14px; padding:28px 26px 24px; text-align:center; }
+      .caption { font-size:15px; font-weight:600; letter-spacing:.02em; color:var(--ink-soft); margin:0 0 6px; }
+      .sub { font-size:13.5px; color:var(--ink-soft); margin:0 0 14px; line-height:1.55; } .sub b{color:var(--ink);}
+      .controls { display:flex; gap:8px; justify-content:center; flex-wrap:wrap; margin:4px 0 14px; align-items:center;}
+      .chip { border:1px solid var(--accent); background:transparent; color:var(--accent); font:inherit; font-size:14px; font-weight:600; border-radius:999px; padding:7px 13px; cursor:pointer; }
+      .chip:hover,.chip.active { background:var(--accent); color:#fff; }
+      .panel { border:1px solid var(--line); border-radius:10px; padding:14px 16px; margin:14px 0; text-align:left; }
+      .panel h3 { margin:0 0 8px; font-size:14px; color:var(--accent); letter-spacing:.02em; }
+      .panel p { margin:6px 0; font-size:13.5px; line-height:1.55; color:var(--ink-soft); } .panel p b{color:var(--ink);}
+      .rows{margin:10px 0 2px;} .row{display:flex; justify-content:space-between; gap:12px; padding:5px 2px; font-size:13.5px; border-bottom:1px dashed var(--line);} .row:last-child{border-bottom:none;}
+      .row .k{color:var(--ink-soft);} .row .v{font-weight:600; text-align:right;}
+      .verdict { font-size:13.5px; line-height:1.55; margin:6px 0 0; text-align:center; } .verdict.good{color:var(--good);} .verdict.warn{color:var(--warn);} .verdict.bad{color:var(--bad);}
+      .barwrap{display:flex;align-items:center;gap:8px;margin:4px 0;font-size:12.5px;} .barwrap .lbl{width:118px;text-align:right;font-family:ui-monospace,Menlo,monospace;} .bar{flex:1;height:12px;background:var(--line);border-radius:6px;overflow:hidden;position:relative;} .bar i{display:block;height:100%;background:var(--accent);}
+      .barwrap .num{width:64px;text-align:left;font-weight:600;}
+      .sliderrow{display:flex;align-items:center;gap:10px;margin:6px 0;font-size:13.5px;} .sliderrow label{width:58px;text-align:right;font-family:ui-monospace,Menlo,monospace;} .sliderrow .val{width:64px;text-align:left;font-weight:600;}
+      input[type=range]{accent-color:var(--accent); flex:1;}
+      button.act{border:1px solid var(--accent);background:var(--accent);color:#fff;font:inherit;font-size:14px;font-weight:600;border-radius:999px;padding:7px 13px;cursor:pointer;}
+      button.ghost{border:1px solid var(--line);background:transparent;color:var(--ink-soft);font:inherit;font-size:14px;font-weight:600;border-radius:999px;padding:7px 13px;cursor:pointer;}
+      .big{font-size:22px;font-weight:700;}
+    </style>
+  </head>
+  <body>
+    <div class="stage">
+      <p class="caption">QAOA IN CODE — THE MAXCUT LAB</p>
+      <p class="sub">One graph, <b>6 nodes, 9 edges</b>: (0–2, 0–5, 1–3, 1–4, 2–3, 2–4, 2–5, 3–5, 4–5).
+      Split the nodes into two sides to cut as many edges as possible. Brute force says the best cut is <b>8 of 9</b>
+      (011001, and its mirror). A greedy pass scores <b>6</b>; random guessing averages <b>4.5</b>.
+      Below, a real 6-qubit QAOA simulation runs in this page — turn the angles and watch the score move.</p>
+
+      <div class="controls">
+        <button class="chip" id="p1Btn">p = 1 · 2 angles · depth 20</button>
+        <button class="chip active" id="p2Btn">p = 2 · 4 angles · depth 36</button>
+      </div>
+
+      <div class="panel">
+        <h3>THE ANGLES (live — the state, the score, and the odds update as you slide)</h3>
+        <div class="sliderrow"><label for="g0">γ₁</label><input type="range" id="g0" min="-180" max="180" step="1" value="165"><span class="val" id="vg0">165°</span></div>
+        <div class="sliderrow"><label for="b0">β₁</label><input type="range" id="b0" min="-180" max="180" step="1" value="-149"><span class="val" id="vb0">−149°</span></div>
+        <div class="sliderrow" id="rowG1"><label for="g1">γ₂</label><input type="range" id="g1" min="-180" max="180" step="1" value="-25"><span class="val" id="vg1">−25°</span></div>
+        <div class="sliderrow" id="rowB1"><label for="b1">β₂</label><input type="range" id="b1" min="-180" max="180" step="1" value="111"><span class="val" id="vb1">111°</span></div>
+        <p id="layerNote">Each layer is one cost step (γ: every edge gets a CX–Rz(2γ)–CX sandwich, 18 two-qubit gates) plus one mixer step (β: an Rx(2β) turn on every qubit). γ steers by the cut score; β stirs the mix so the next γ has something new to steer.</p>
+        <div class="controls">
+          <button class="act" id="optBtn">Load the optimizer's best angles</button>
+          <button class="ghost" id="zeroBtn">Zero angles (plain guessing)</button>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h3>THE SCORE AT THE CURRENT ANGLES</h3>
+        <div class="rows">
+          <div class="row"><span class="k">Expected cut E[cut] (average over the output distribution)</span><span class="v big" id="expOut">—</span></div>
+          <div class="row"><span class="k">P(optimal) — chance one run returns a best split (cut 8)</span><span class="v" id="poptOut">—</span></div>
+          <div class="row"><span class="k">Expected runs to see an optimal split once (≈ 1 / P)</span><span class="v" id="runsOut">—</span></div>
+          <div class="row"><span class="k">Most likely single outcome</span><span class="v" id="topOut">—</span></div>
+        </div>
+        <div style="margin-top:10px">
+          <div class="barwrap"><span class="lbl">cut 8 (optimal)</span><div class="bar"><i id="bar8"></i></div><span class="num" id="num8">—</span></div>
+          <div class="barwrap"><span class="lbl">cut 7</span><div class="bar"><i id="bar7"></i></div><span class="num" id="num7">—</span></div>
+          <div class="barwrap"><span class="lbl">cut 6</span><div class="bar"><i id="bar6"></i></div><span class="num" id="num6">—</span></div>
+          <div class="barwrap"><span class="lbl">cut 5</span><div class="bar"><i id="bar5"></i></div><span class="num" id="num5">—</span></div>
+          <div class="barwrap"><span class="lbl">cut ≤ 4</span><div class="bar"><i id="bar4"></i></div><span class="num" id="num4">—</span></div>
+        </div>
+        <p class="verdict" id="verdict"></p>
+      </div>
+
+      <div class="panel">
+        <h3>SAMPLE IT — 1,024 RUNS AT THE CURRENT ANGLES</h3>
+        <div class="controls">
+          <button class="act" id="sampleBtn">Run 1,024 shots</button>
+          <button class="ghost" id="resetBtn">Reset</button>
+        </div>
+        <div class="rows">
+          <div class="row"><span class="k">Best cut seen in the sample</span><span class="v" id="bestSeenOut">—</span></div>
+          <div class="row"><span class="k">Optimal splits in the sample</span><span class="v" id="optSeenOut">—</span></div>
+          <div class="row"><span class="k">Sample average cut</span><span class="v" id="avgSeenOut">—</span></div>
+        </div>
+        <p id="sampleNote">Sampling is how QAOA is actually used: you never read the expected cut off a device — you run the circuit many times, keep the best split you saw, and check it classically (counting a split's cut takes microseconds).</p>
+      </div>
+
+      <div class="panel">
+        <h3>THE SCOREBOARD (verified lab run — the grading this lesson teaches)</h3>
+        <div class="rows">
+          <div class="row"><span class="k">Brute force (all 64 splits, exact)</span><span class="v">best cut 8 · the answer key</span></div>
+          <div class="row"><span class="k">Greedy (place nodes 0→5, keep the better side)</span><span class="v">cut 6 · instant</span></div>
+          <div class="row"><span class="k">Random guessing</span><span class="v">E[cut] 4.50 · P(optimal) 3.1%</span></div>
+          <div class="row"><span class="k">QAOA p = 1 (2 angles, depth 20, 18 CX)</span><span class="v">E[cut] 5.83 · P(optimal) 21.0%</span></div>
+          <div class="row"><span class="k">QAOA p = 2 (4 angles, depth 36, 36 CX)</span><span class="v">E[cut] 6.71 · P(optimal) 54.1%</span></div>
+        </div>
+        <p>The optimizer's bill: the winning start took <b>38 circuit evaluations at p = 1 and 150 at p = 2</b>, out of 12 starts tried for each — the search itself is part of the cost. Depth bought score — and on hardware every added layer also buys noise, which is why p is a budget, not a virtue.</p>
+      </div>
+
+      <p class="sub">The lesson in one line: <b>QAOA is graded like any other optimizer — against brute force where you can, against greedy always.</b>
+      Here p = 1 loses to greedy on expected cut and p = 2 beats it; neither touches brute force's guarantee. That is an honest result, and reporting it is the skill.</p>
+    </div>
+    <script>
+      "use strict";
+      var EDGES = [[0,2],[0,5],[1,3],[1,4],[2,3],[2,4],[2,5],[3,5],[4,5]];
+      var NQ = 6, DIM = 64;
+      var OPT = { 1: [-16, 109], 2: [165, -149, -25, 111] }; // degrees, rounded from the verified lab run
+      var p = 2;
+      var sample = null;
+
+      function $(id){ return document.getElementById(id); }
+      function cutOf(idx){
+        var c = 0;
+        for (var e = 0; e < EDGES.length; e++){
+          var u = (idx >> EDGES[e][0]) & 1, v = (idx >> EDGES[e][1]) & 1;
+          if (u !== v) c++;
+        }
+        return c;
+      }
+      var CUTS = []; for (var i0 = 0; i0 < DIM; i0++) CUTS.push(cutOf(i0));
+
+      function applyH(st, q){
+        var step = 1 << q, s = Math.SQRT1_2;
+        for (var base = 0; base < DIM; base += 2 * step){
+          for (var i = base; i < base + step; i++){
+            var a = st[i], b = st[i + step];
+            st[i] = [(a[0] + b[0]) * s, (a[1] + b[1]) * s];
+            st[i + step] = [(a[0] - b[0]) * s, (a[1] - b[1]) * s];
+          }
+        }
+      }
+      function applyCX(st, c, t){
+        for (var i = 0; i < DIM; i++){
+          if (((i >> c) & 1) === 1 && ((i >> t) & 1) === 0){
+            var j = i | (1 << t), tmp = st[i]; st[i] = st[j]; st[j] = tmp;
+          }
+        }
+      }
+      function applyRZ(st, theta, q){
+        var c = Math.cos(theta / 2), s = Math.sin(theta / 2);
+        for (var i = 0; i < DIM; i++){
+          var a = st[i];
+          if (((i >> q) & 1) === 0){ st[i] = [c * a[0] + s * a[1], -s * a[0] + c * a[1]]; }
+          else { st[i] = [c * a[0] - s * a[1], s * a[0] + c * a[1]]; }
+        }
+      }
+      function applyRX(st, theta, q){
+        var c = Math.cos(theta / 2), s = Math.sin(theta / 2), step = 1 << q;
+        for (var base = 0; base < DIM; base += 2 * step){
+          for (var i = base; i < base + step; i++){
+            var a = st[i], b = st[i + step];
+            st[i] = [c * a[0] + s * b[1], c * a[1] - s * b[0]];
+            st[i + step] = [c * b[0] + s * a[1], c * b[1] - s * a[0]];
+          }
+        }
+      }
+      function runQAOA(anglesDeg){
+        var st = []; for (var i = 0; i < DIM; i++) st.push([0, 0]); st[0] = [1, 0];
+        var q;
+        for (q = 0; q < NQ; q++) applyH(st, q);
+        for (var layer = 0; layer < p; layer++){
+          var gamma = anglesDeg[2 * layer] * Math.PI / 180, beta = anglesDeg[2 * layer + 1] * Math.PI / 180;
+          for (var e = 0; e < EDGES.length; e++){
+            applyCX(st, EDGES[e][0], EDGES[e][1]);
+            applyRZ(st, 2 * gamma, EDGES[e][1]);
+            applyCX(st, EDGES[e][0], EDGES[e][1]);
+          }
+          for (q = 0; q < NQ; q++) applyRX(st, 2 * beta, q);
+        }
+        var probs = [];
+        for (var j = 0; j < DIM; j++) probs.push(st[j][0] * st[j][0] + st[j][1] * st[j][1]);
+        return probs;
+      }
+      function angles(){
+        var a = [parseFloat($("g0").value), parseFloat($("b0").value)];
+        if (p === 2) a.push(parseFloat($("g1").value), parseFloat($("b1").value));
+        return a;
+      }
+      function fmtDeg(v){ return (v < 0 ? "−" : "") + Math.abs(v) + "°"; }
+      function render(){
+        $("vg0").textContent = fmtDeg(parseFloat($("g0").value));
+        $("vb0").textContent = fmtDeg(parseFloat($("b0").value));
+        if (p === 2){
+          $("vg1").textContent = fmtDeg(parseFloat($("g1").value));
+          $("vb1").textContent = fmtDeg(parseFloat($("b1").value));
+        }
+        $("rowG1").style.display = p === 2 ? "" : "none";
+        $("rowB1").style.display = p === 2 ? "" : "none";
+        $("p1Btn").className = "chip" + (p === 1 ? " active" : "");
+        $("p2Btn").className = "chip" + (p === 2 ? " active" : "");
+        var probs = runQAOA(angles());
+        var exp = 0, popt = 0, topIdx = 0, byCut = {8:0,7:0,6:0,5:0,4:0};
+        for (var j = 0; j < DIM; j++){
+          exp += probs[j] * CUTS[j];
+          if (CUTS[j] === 8) popt += probs[j];
+          if (probs[j] > probs[topIdx]) topIdx = j;
+          byCut[Math.max(CUTS[j], 4)] += probs[j];
+        }
+        $("expOut").textContent = exp.toFixed(2) + " of 9";
+        $("poptOut").textContent = (popt * 100).toFixed(1) + "%";
+        $("runsOut").textContent = popt > 0.001 ? (1 / popt).toFixed(1) : "—";
+        var bits = ""; for (var q = NQ - 1; q >= 0; q--) bits += ((topIdx >> q) & 1);
+        $("topOut").textContent = bits + " (cut " + CUTS[topIdx] + ", " + (probs[topIdx] * 100).toFixed(1) + "%)";
+        [8,7,6,5,4].forEach(function(k){
+          $("bar" + k).style.width = (byCut[k] * 100).toFixed(1) + "%";
+          $("num" + k).textContent = (byCut[k] * 100).toFixed(1) + "%";
+        });
+        var v = $("verdict");
+        if (popt >= 0.5){ v.textContent = "At these angles more than half of all runs land on an optimal split — sampling a handful of times almost guarantees seeing cut 8."; v.className = "verdict good"; }
+        else if (exp >= 6){ v.textContent = "Beating greedy's 6 on average, but the optimal split is still a minority outcome — sample, keep the best, verify classically."; v.className = "verdict warn"; }
+        else if (exp > 4.6){ v.textContent = "Better than random guessing (4.50) but below greedy's cut of 6 — at p = 1 this is the honest result on this graph. Depth, or better angles, is the lever."; v.className = "verdict warn"; }
+        else { v.textContent = "No better than random guessing (E[cut] 4.50, P(optimal) 3.1%) — these angles carry no signal. Load the optimizer's angles and compare."; v.className = "verdict bad"; }
+        if (sample){
+          $("bestSeenOut").textContent = sample.best + " of 9";
+          $("optSeenOut").textContent = sample.opt + " of 1,024";
+          $("avgSeenOut").textContent = sample.avg.toFixed(2);
+        }
+      }
+      function setAngles(arr){
+        $("g0").value = arr[0]; $("b0").value = arr[1];
+        if (arr.length > 2){ $("g1").value = arr[2]; $("b1").value = arr[3]; }
+        sample = null;
+        $("bestSeenOut").textContent = "—"; $("optSeenOut").textContent = "—"; $("avgSeenOut").textContent = "—";
+        render();
+      }
+      function doSample(){
+        var probs = runQAOA(angles());
+        var best = 0, opt = 0, total = 0;
+        for (var s = 0; s < 1024; s++){
+          var r = Math.random(), acc = 0, idx = DIM - 1;
+          for (var j = 0; j < DIM; j++){ acc += probs[j]; if (r < acc){ idx = j; break; } }
+          total += CUTS[idx];
+          if (CUTS[idx] > best) best = CUTS[idx];
+          if (CUTS[idx] === 8) opt++;
+        }
+        sample = { best: best, opt: opt, avg: total / 1024 };
+        render();
+      }
+      $("p1Btn").addEventListener("click", function(){ p = 1; setAngles(OPT[1].concat(OPT[2].slice(2))); });
+      $("p2Btn").addEventListener("click", function(){ p = 2; setAngles(OPT[2]); });
+      $("optBtn").addEventListener("click", function(){ setAngles(OPT[p].length > 2 ? OPT[p] : OPT[1].concat(OPT[2].slice(2))); });
+      $("zeroBtn").addEventListener("click", function(){ setAngles(p === 2 ? [0,0,0,0] : [0,0,0,0]); });
+      $("sampleBtn").addEventListener("click", doSample);
+      $("resetBtn").addEventListener("click", function(){ setAngles(OPT[p].length > 2 ? OPT[p] : OPT[1].concat(OPT[2].slice(2))); });
+      ["g0","b0","g1","b1"].forEach(function(id){ $(id).addEventListener("input", function(){ sample = null; $("bestSeenOut").textContent = "—"; $("optSeenOut").textContent = "—"; $("avgSeenOut").textContent = "—"; render(); }); });
+      render();
+    </script>
+  </body>
+</html>
