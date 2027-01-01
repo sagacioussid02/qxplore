@@ -34,7 +34,7 @@ def RzGate(theta: float) -> np.ndarray:
 
 def ToffoliGate(targets: list[int]) -> np.ndarray:
     """Three-qubit Toffoli gate (controlled-controlled-NOT, CCX).
-    
+
     Flips the target qubit if both control qubits are |1⟩.
     targets should be [control1, control2, target].
     Returns 8×8 unitary matrix in computational basis |000⟩ through |111⟩.
