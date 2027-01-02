@@ -43,23 +43,20 @@ describe('Rate Limiting', () => {
   });
 
   describe('General /api routes', () => {
-    it('should apply default rate limit to /api routes', async () => {
+    // The general limiter covers /api routes other than /api/circuit/run,
+    // which has its own, tighter limiter (exhausted by the first test above).
+    // An unknown /api path passes through the general limiter and then 404s.
+    it('should apply default rate limit to other /api routes', async () => {
       const limit = parseInt(process.env.RATE_LIMIT_MAX_REQUESTS || '100', 10);
-      const payload = {
-        numQubits: 2,
-        circuit: {
-          gates: [],
-        },
-      };
 
-      // Make requests up to the limit
       for (let i = 0; i < limit; i++) {
-        const res = await request(app)
-          .post('/api/circuit/run')
-          .send(payload);
-        // We expect either success or validation error, not rate limit
-        expect([200, 400, 422]).toContain(res.status);
+        const res = await request(app).get('/api/not-a-route');
+        expect(res.status).toBe(404);
       }
+
+      const limited = await request(app).get('/api/not-a-route');
+      expect(limited.status).toBe(429);
+      expect(limited.headers['retry-after']).toBeDefined();
     });
   });
 });
