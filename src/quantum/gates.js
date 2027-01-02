@@ -161,8 +161,17 @@ const gates = {
  * @param {string} name - Gate name (case-insensitive)
  * @returns {object|null} Gate definition or null if not found
  */
+const gatesByUpperName = Object.fromEntries(
+  Object.entries(gates).map(([key, gate]) => [key.toUpperCase(), gate])
+);
+
 function getGate(name) {
-  return gates[name.toUpperCase()] || null;
+  if (typeof name !== 'string') {
+    return null;
+  }
+  // The registry keys are mixed case ('Toffoli', 'CNOT'), so upper-casing the
+  // requested name alone never found 'Toffoli' or 'CCX'. Compare upper to upper.
+  return gatesByUpperName[name.toUpperCase()] || null;
 }
 
 /**

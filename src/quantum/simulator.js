@@ -31,18 +31,19 @@ function applySingleQubitGate(state, gate, target, numQubits) {
   const newState = new Array(size).fill(0);
 
   for (let i = 0; i < size; i++) {
-    // Extract bit at target position
+    // Row of the gate matrix: the target qubit's value in basis state i.
     const targetBit = (i >> target) & 1;
-    // Create index with flipped target bit
-    const j = i ^ (1 << target);
-
-    // Apply gate matrix element
-    const gateElement = gate.matrix[targetBit][0];
-    const gateElement2 = gate.matrix[targetBit][1];
+    // The two basis states that differ from i only in the target qubit,
+    // with that qubit 0 and 1. The row must multiply the amplitudes in that
+    // fixed order; pairing column 0 with state[i] (as before) swapped the
+    // columns whenever the target bit was 1, so X|0> came out as the zero
+    // vector.
+    const i0 = i & ~(1 << target);
+    const i1 = i | (1 << target);
 
     newState[i] = math.add(
-      math.multiply(gateElement, state[i]),
-      math.multiply(gateElement2, state[j])
+      math.multiply(gate.matrix[targetBit][0], state[i0]),
+      math.multiply(gate.matrix[targetBit][1], state[i1])
     );
   }
 
@@ -219,7 +220,63 @@ function runCircuit(numQubits, circuit) {
   };
 }
 
+/**
+ * Create a stateful simulator for n qubits, starting in |00...0>.
+ * @param {number} numQubits - Number of qubits
+ * @returns {object} Simulator with numQubits and getStateVector()
+ */
+function createSimulator(numQubits) {
+  if (!Number.isInteger(numQubits) || numQubits < 1) {
+    throw new Error('numQubits must be at least 1');
+  }
+  const sim = {
+    numQubits,
+    state: createInitialState(numQubits),
+    getStateVector() {
+      return sim.state.slice();
+    }
+  };
+  return sim;
+}
+
+/**
+ * Apply a gate to a simulator in place.
+ * Qubit arguments follow the circuit instruction order: target for a
+ * single-qubit gate, control then target for a two-qubit gate, and
+ * control1, control2, target for a three-qubit gate.
+ * @param {object} sim - Simulator from createSimulator
+ * @param {object|string} gate - Gate definition or gate name
+ * @param {...number} qubits - Qubit indices
+ * @returns {object} The same simulator
+ */
+function applyGate(sim, gate, ...qubits) {
+  const definition = typeof gate === 'string' ? getGate(gate) : gate;
+  if (!definition || !definition.matrix) {
+    throw new Error(`Unknown gate: ${typeof gate === 'string' ? gate : gate && gate.name}`);
+  }
+  if (qubits.length !== definition.qubits) {
+    throw new Error(`${definition.name} gate needs ${definition.qubits} qubit index(es)`);
+  }
+  for (const q of qubits) {
+    if (!Number.isInteger(q) || q < 0 || q >= sim.numQubits) {
+      throw new Error(`Qubit index ${q} is out of range`);
+    }
+  }
+  if (definition.qubits === 1) {
+    sim.state = applySingleQubitGate(sim.state, definition, qubits[0], sim.numQubits);
+  } else if (definition.qubits === 2) {
+    sim.state = applyTwoQubitGate(sim.state, definition, qubits[0], qubits[1], sim.numQubits);
+  } else if (definition.qubits === 3) {
+    sim.state = applyThreeQubitGate(sim.state, definition, qubits[0], qubits[1], qubits[2], sim.numQubits);
+  } else {
+    throw new Error(`Unsupported gate size: ${definition.qubits}`);
+  }
+  return sim;
+}
+
 module.exports = {
+  createSimulator,
+  applyGate,
   createInitialState,
   applySingleQubitGate,
   applyTwoQubitGate,

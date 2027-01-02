@@ -102,8 +102,9 @@ describe('Multi-qubit Gates', () => {
         ]
       });
 
-      // Should be back in |10⟩ state
-      expect(result.stateVector[2]).toBeCloseTo(1, 5); // |10⟩ amplitude
+      // Should be back in |01⟩ state (X on qubit 0 is index 1 in this
+      // file's convention: qubit k is bit k, as the CNOT and Toffoli cases use)
+      expect(result.stateVector[1]).toBeCloseTo(1, 5); // |01⟩ amplitude
     });
   });
 
